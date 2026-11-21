@@ -134,7 +134,8 @@ class OrderRepository {
         .from('orders')
         .select(
           'id, kode, mode, status, total_harga, waktu_pesan, '
-          'estimasi_siap_pada, dibuat_pada, tables(kode)',
+          'estimasi_siap_pada, dibuat_pada, tables(kode), '
+          'order_items(id, nama_snapshot, jumlah, subtotal)',
         )
         .eq('user_id', userId)
         .order('dibuat_pada', ascending: false)

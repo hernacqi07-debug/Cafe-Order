@@ -93,7 +93,8 @@ class _HistoryPageState extends State<HistoryPage> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: CafeColors.ink),
-          onPressed: () => context.pop(),
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go('/'),
         ),
         title: Text('Riwayat transaksi', style: CafeText.pageTitle),
         centerTitle: false,
@@ -178,8 +179,13 @@ class _HistoryPageState extends State<HistoryPage> {
                             : '';
                         final total =
                             (order['total_harga'] as num?)?.toInt() ?? 0;
+                        final itemsList = (order['order_items'] as List?)
+                                ?.map((it) =>
+                                    '${it['jumlah']}× ${it['nama_snapshot']}')
+                                .join(', ') ??
+                            '';
                         return InkWell(
-                          onTap: () => context.go(
+                          onTap: () => context.push(
                             '/tracking/${order['kode']}',
                           ),
                           child: Padding(
@@ -198,7 +204,16 @@ class _HistoryPageState extends State<HistoryPage> {
                                         '${tableKode.isNotEmpty ? ' · Meja $tableKode' : ''}',
                                         style: CafeText.menuName,
                                       ),
-                                      const SizedBox(height: 2),
+                                      if (itemsList.isNotEmpty) ...[
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          itemsList,
+                                          style: CafeText.cardSub,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ],
+                                      const SizedBox(height: 4),
                                       Text(
                                         _dateText(
                                           order['dibuat_pada'] as String?,

@@ -318,6 +318,14 @@ class _HomePageState extends State<HomePage> {
               },
             ),
             ListTile(
+              leading: const Icon(Icons.receipt_long_outlined),
+              title: const Text('Riwayat transaksi'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                context.push('/history');
+              },
+            ),
+            ListTile(
               leading: const Icon(Icons.logout, color: Colors.red),
               title: const Text(
                 'Keluar',
@@ -522,6 +530,12 @@ class _HomePageState extends State<HomePage> {
           () => ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Tema gelap segera hadir')),
           ),
+        ),
+        const SizedBox(width: 8),
+        _circleButton(
+          Icons.receipt_long_outlined,
+          Colors.white,
+          () => context.push('/history'),
         ),
         const SizedBox(width: 8),
         _circleButton(

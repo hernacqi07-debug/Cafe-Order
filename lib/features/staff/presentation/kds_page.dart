@@ -73,7 +73,9 @@ class _KdsPageState extends State<KdsPage> {
       );
       final items = match['id'] == null
           ? <Map<String, dynamic>>[]
-          : await _repo.fetchQueueItems(stationId: match['id'] as String);
+          : _filter == 'selesai'
+              ? await _repo.fetchHistoryItems(stationId: match['id'] as String)
+              : await _repo.fetchQueueItems(stationId: match['id'] as String);
       if (!mounted) return;
       setState(() {
         _stationId = match['id'] as String?;
@@ -86,13 +88,13 @@ class _KdsPageState extends State<KdsPage> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Gagal memuat antrean: $e';
+        _error = 'Gagal memuat: $e';
       });
     }
   }
 
   List<Map<String, dynamic>> get _filtered {
-    if (_filter == 'semua') return _items;
+    if (_filter == 'semua' || _filter == 'selesai') return _items;
     return _items.where((i) => i['status'] == _filter).toList();
   }
 
@@ -127,6 +129,21 @@ class _KdsPageState extends State<KdsPage> {
         title: Text(title, style: CafeText.pageTitle),
         centerTitle: false,
         actions: [
+          IconButton(
+            icon: Icon(
+              _filter == 'selesai' ? Icons.format_list_bulleted : Icons.history,
+              color: _filter == 'selesai' ? CafeColors.accent : CafeColors.ink,
+            ),
+            tooltip: _filter == 'selesai'
+                ? 'Lihat Antrean Aktif'
+                : 'Lihat Riwayat Selesai',
+            onPressed: () {
+              setState(
+                () => _filter = _filter == 'selesai' ? 'semua' : 'selesai',
+              );
+              _load();
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.refresh, color: CafeColors.ink),
             onPressed: () => _load(),
@@ -165,8 +182,9 @@ class _KdsPageState extends State<KdsPage> {
                         Padding(
                           padding: const EdgeInsets.only(top: 48),
                           child: Text(
-                            'Tidak ada antrean. Pesanan baru yang sudah '
-                            'dibayar akan muncul di sini.',
+                            _filter == 'selesai'
+                                ? 'Belum ada riwayat pesanan selesai untuk stasiun ini.'
+                                : 'Tidak ada antrean. Pesanan baru yang sudah dibayar akan muncul di sini.',
                             style: CafeText.cardSub,
                             textAlign: TextAlign.center,
                           ),
@@ -194,6 +212,7 @@ class _KdsPageState extends State<KdsPage> {
       ('masuk', 'Antre'),
       ('sedang_dibuat', 'Sedang Dibuat'),
       ('siap_diambil', 'Siap'),
+      ('selesai', 'Riwayat Selesai'),
     ];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -203,7 +222,11 @@ class _KdsPageState extends State<KdsPage> {
             ChoiceChip(
               label: Text(label),
               selected: _filter == value,
-              onSelected: (_) => setState(() => _filter = value),
+              onSelected: (_) {
+                if (_filter == value) return;
+                setState(() => _filter = value);
+                _load();
+              },
               selectedColor: CafeColors.accent,
               labelStyle: TextStyle(
                 color: _filter == value ? Colors.white : CafeColors.muted,
@@ -296,31 +319,69 @@ class _KdsPageState extends State<KdsPage> {
             ].join(' · '),
             style: CafeText.menuMeta,
           ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 44,
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: busy ? null : () => _advance(item, _nextStatus(status)),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: CafeColors.accent,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
+          if (status == 'selesai')
+            Container(
+              margin: const EdgeInsets.only(top: 12),
+              padding:
+                  const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+              decoration: BoxDecoration(
+                color: CafeColors.softGreen,
+                borderRadius: BorderRadius.circular(8),
               ),
-              child: busy
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : Text(_actionLabel(status), style: CafeText.buttonLabel),
+              child: Row(
+                children: [
+                  const Icon(Icons.check_circle,
+                      size: 18, color: CafeColors.accent),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Selesai disajikan',
+                    style: CafeText.cardSub.copyWith(
+                      color: CafeColors.accent,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const Spacer(),
+                  if (item['waktu_siap'] != null)
+                    Text(
+                      hhmm(DateTime.tryParse(
+                                  item['waktu_siap'] as String? ?? '')
+                              ?.toLocal() ??
+                          DateTime.now()),
+                      style: CafeText.menuMeta,
+                    ),
+                ],
+              ),
+            )
+          else ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 44,
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: busy
+                    ? null
+                    : () => _advance(item, _nextStatus(status)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: CafeColors.accent,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                child: busy
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Text(_actionLabel(status),
+                        style: CafeText.buttonLabel),
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -342,8 +403,9 @@ class _KdsPageState extends State<KdsPage> {
 
   Color _statusColor(String status) => switch (status) {
         'masuk' => CafeColors.warnText,
-        'sedang_dibuat' => CafeColors.accent,
+        'sedang_dibuat' => const Color(0xFF1E88E5),
         'siap_diambil' => CafeColors.accent,
+        'selesai' => const Color(0xFF2E7D32),
         _ => CafeColors.muted,
       };
 }

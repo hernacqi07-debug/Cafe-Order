@@ -203,6 +203,11 @@ class _TrackOrderPageState extends State<TrackOrderPage> {
         centerTitle: false,
         actions: [
           IconButton(
+            tooltip: 'Riwayat Pesanan',
+            icon: const Icon(Icons.history, color: CafeColors.ink),
+            onPressed: () => context.push('/history'),
+          ),
+          IconButton(
             tooltip: 'Perbarui',
             icon: const Icon(Icons.refresh, color: CafeColors.ink),
             onPressed: _load,
@@ -263,6 +268,16 @@ class _TrackOrderPageState extends State<TrackOrderPage> {
                 backgroundColor: CafeColors.accent,
               ),
               child: const Text('Lihat menu'),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: () => context.push('/history'),
+              icon: const Icon(Icons.history, size: 18),
+              label: const Text('Lihat Riwayat Pesanan'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: CafeColors.accent,
+                side: const BorderSide(color: CafeColors.accent),
+              ),
             ),
           ],
         ),

@@ -39,6 +39,26 @@ class StaffRepository {
     return List<Map<String, dynamic>>.from(res);
   }
 
+  /// Riwayat item yang sudah selesai untuk satu stasiun (terbaru dulu).
+  Future<List<Map<String, dynamic>>> fetchHistoryItems({
+    required String stationId,
+    int limit = 50,
+  }) async {
+    final res = await _client
+        .from('order_items')
+        .select(
+          'id, order_id, menu_id, nama_snapshot, jumlah, subtotal, '
+          'catatan, status, waktu_mulai_dibuat, waktu_siap, '
+          'orders!inner(kode, waktu_pesan, mode, tables(kode)), '
+          'order_item_options(nama_opsi_snapshot, nama_value_snapshot)',
+        )
+        .eq('station_id', stationId)
+        .eq('status', 'selesai')
+        .order('waktu_pesan', referencedTable: 'orders', ascending: false)
+        .limit(limit);
+    return List<Map<String, dynamic>>.from(res);
+  }
+
   /// Pindahkan satu item ke status berikutnya + hitung ulang status
   /// ordernya. [toStatus]: sedang_dibuat / siap_diambil / selesai.
   Future<void> advanceItemStatus({
