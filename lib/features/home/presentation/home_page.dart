@@ -93,7 +93,7 @@ class _HomePageState extends State<HomePage> {
           .from('menus')
           .select(
             'id, nama, deskripsi, kategori, harga, foto_url, '
-            'waktu_produksi_menit, is_available, stations(nama)',
+            'waktu_produksi_menit, is_available, station_id, stations(nama)',
           )
           .order('kategori')
           .order('nama');
@@ -286,6 +286,13 @@ class _HomePageState extends State<HomePage> {
       menuId: menu['id'] as String,
       nama: menu['nama'] as String? ?? '-',
       harga: (menu['harga'] as num?)?.toInt() ?? 0,
+      stationId: menu['station_id'] as String? ?? '',
+      stationName: (menu['stations'] is Map)
+          ? (menu['stations'] as Map)['nama'] as String? ?? ''
+          : '',
+      kategori: menu['kategori'] as String? ?? '',
+      waktuProduksiMenit:
+          (menu['waktu_produksi_menit'] as num?)?.toInt() ?? 5,
     );
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(

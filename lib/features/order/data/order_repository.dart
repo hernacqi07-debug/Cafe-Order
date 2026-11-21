@@ -43,12 +43,23 @@ class OrderRepository {
     final orderId = order['id'] as String;
 
     for (final line in lines) {
+      String? stationId = line.stationId.isEmpty ? null : line.stationId;
+      if (stationId == null) {
+        try {
+          final m = await _client
+              .from('menus')
+              .select('station_id')
+              .eq('id', line.menuId)
+              .maybeSingle();
+          stationId = m?['station_id'] as String?;
+        } catch (_) {}
+      }
       final item = await _client
           .from('order_items')
           .insert({
             'order_id': orderId,
             'menu_id': line.menuId,
-            'station_id': line.stationId.isEmpty ? null : line.stationId,
+            'station_id': stationId,
             'nama_snapshot': line.nama,
             'harga_satuan_snapshot': line.hargaSatuan,
             'jumlah': line.qty,
