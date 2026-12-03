@@ -27,6 +27,7 @@ import '../../features/order/presentation/pay_qris_page.dart';
 import '../../features/order/presentation/scan_table_page.dart';
 import '../../features/order/presentation/table_link_page.dart';
 import '../../features/order/presentation/track_order_page.dart';
+import '../../features/splash/presentation/splash_page.dart';
 import '../../features/staff/presentation/kds_page.dart';
 import '../../features/staff/presentation/waitress_scan_page.dart';
 import '../../features/staff/presentation/waitress_tables_page.dart';
@@ -61,11 +62,12 @@ GoRouter buildRouter({
       loc.startsWith('/admin/');
 
   return GoRouter(
-    initialLocation: '/',
+    initialLocation: '/splash',
     refreshListenable: auth,
     redirect: (context, state) {
       final loggedIn = auth.isLoggedIn;
       final loc = state.matchedLocation;
+      if (loc == '/splash') return null;
       final onAuthPage = loc == '/login' || loc == '/register';
       if (!loggedIn && !onAuthPage) return '/login';
       if (loggedIn && onAuthPage) return auth.roleHome;
@@ -79,6 +81,10 @@ GoRouter buildRouter({
       return null;
     },
     routes: [
+      GoRoute(
+        path: '/splash',
+        builder: (_, _) => SplashPage(config: config, auth: auth),
+      ),
       // ── Customer ──────────────────────────────────────────────
       GoRoute(
         path: '/',

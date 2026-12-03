@@ -71,6 +71,7 @@ flutter:
     - assets/images/menu_food.jpg
     - assets/images/menu_unavailable.jpg
     - assets/images/auth_hero.jpg
+    - assets/images/splash_logo.png
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
