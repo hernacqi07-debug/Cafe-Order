@@ -1,0 +1,24 @@
+{
+  "command": "python",
+  "args": [
+    "../../server_web.py"
+  ],
+  "env": {
+    "FLUTTER_PROJECT_PATH": "D:/Cafe_Order_main/Cafe-Order-main",
+    "FLUTTER_BIN": "C:/src/flutter/bin/flutter.bat"
+  },
+  "restart_policy": "always",
+  "display_name": "Flutter Cafe Hub",
+  "description": "Panel kontrol interaktif Flutter & Cafe Order di Antigravity",
+  "has_web_ui": true,
+  "ui_config": {
+    "display_name": "Flutter Cafe Hub",
+    "views": [
+      {
+        "title": "Flutter Cafe Hub",
+        "path": "/",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE"
+      }
+    ]
+  }
+}

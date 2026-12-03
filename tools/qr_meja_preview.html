@@ -1,58 +1,211 @@
 <!DOCTYPE html>
-<html>
+<html lang="id">
 <head>
-<meta charset="utf-8">
-<title>QR Code Meja Kafe Contoh</title>
-<style>
-  body { font-family: sans-serif; display: flex; flex-wrap: wrap; gap: 24px; padding: 24px; background: #f5f5f5; justify-content: center; }
-  .card { background: white; border: 2px solid #6F4E37; border-radius: 16px; padding: 20px; text-align: center; width: 220px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
-  h2 { margin: 0 0 8px; color: #6F4E37; font-size: 22px; }
-  p { margin: 4px 0 12px; color: #666; font-size: 13px; }
-  img { width: 180px; height: 180px; border-radius: 8px; }
-  .code { font-family: monospace; font-size: 14px; font-weight: bold; color: #333; margin-top: 8px; background: #eee; padding: 4px 8px; border-radius: 6px; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QR Code Meja — Kafe Contoh</title>
+  <style>
+    :root {
+      --primary: #6F4E37;
+      --primary-dark: #543b2a;
+      --secondary: #C8A97E;
+      --bg: #f8f6f0;
+      --text: #2c2523;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 24px;
+    }
+
+    .header {
+      text-align: center;
+      max-width: 800px;
+      margin: 0 auto 28px;
+    }
+
+    .header h1 {
+      color: var(--primary);
+      margin: 0 0 8px;
+      font-size: 28px;
+    }
+
+    .header p {
+      color: #666;
+      margin: 0 0 16px;
+      font-size: 14px;
+    }
+
+    .btn-print {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 10px 20px;
+      font-size: 14px;
+      font-weight: 600;
+      border-radius: 8px;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(111,78,55,0.3);
+      transition: background 0.2s;
+    }
+    .btn-print:hover { background: var(--primary-dark); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 24px;
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+
+    .card {
+      background: #ffffff;
+      border: 2px solid var(--primary);
+      border-radius: 16px;
+      padding: 20px 16px;
+      text-align: center;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.06);
+      page-break-inside: avoid;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .card .cafe-tag {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--secondary);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+    }
+
+    .card h2 {
+      margin: 0 0 12px;
+      color: var(--primary);
+      font-size: 24px;
+    }
+
+    .qr-container {
+      background: #fff;
+      padding: 8px;
+      border: 1px dashed #ddd;
+      border-radius: 12px;
+      display: inline-block;
+      margin-bottom: 12px;
+    }
+
+    .qr-container img {
+      width: 180px;
+      height: 180px;
+      display: block;
+    }
+
+    .code-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      font-weight: bold;
+      color: var(--primary);
+      background: #f1eae4;
+      padding: 6px 12px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+    }
+
+    .instructions {
+      font-size: 11px;
+      color: #777;
+    }
+
+    @media print {
+      body { background: #fff; padding: 0; }
+      .btn-print, .header p { display: none; }
+      .grid { grid-template-columns: repeat(2, 1fr); gap: 16px; }
+      .card { box-shadow: none; border-width: 1.5px; break-inside: avoid; }
+    }
+  </style>
 </head>
 <body>
 
-  <div class="card">
-    <h2>Meja A1</h2>
-    <p>Kafe Contoh</p>
-    <img src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=KAFECONTOH-A1" alt="QR A1">
-    <div class="code">KAFECONTOH-A1</div>
+  <div class="header">
+    <h1>QR Code Meja — Kafe Contoh</h1>
+    <p>Arahkan kamera aplikasi / scanner ke kode QR di bawah ini saat memilih mode pesanan <b>Dine In</b>.</p>
+    <button class="btn-print" onclick="window.print()">🖨️ Cetak / Print Kartu Meja</button>
   </div>
 
-  <div class="card">
-    <h2>Meja A2</h2>
-    <p>Kafe Contoh</p>
-    <img src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=KAFECONTOH-A2" alt="QR A2">
-    <div class="code">KAFECONTOH-A2</div>
+  <div class="grid">
+
+    <!-- MEJA A1 -->
+    <div class="card">
+      <div class="cafe-tag">Kafe Contoh</div>
+      <h2>Meja A1</h2>
+      <div class="qr-container">
+        <img src="qr_codes/qr_meja_A1.svg" alt="QR Meja A1">
+      </div>
+      <div class="code-badge">KAFECONTOH-A1</div>
+      <div class="instructions">Scan untuk pesan di Meja A1</div>
+    </div>
+
+    <!-- MEJA A2 -->
+    <div class="card">
+      <div class="cafe-tag">Kafe Contoh</div>
+      <h2>Meja A2</h2>
+      <div class="qr-container">
+        <img src="qr_codes/qr_meja_A2.svg" alt="QR Meja A2">
+      </div>
+      <div class="code-badge">KAFECONTOH-A2</div>
+      <div class="instructions">Scan untuk pesan di Meja A2</div>
+    </div>
+
+    <!-- MEJA A3 -->
+    <div class="card">
+      <div class="cafe-tag">Kafe Contoh</div>
+      <h2>Meja A3</h2>
+      <div class="qr-container">
+        <img src="qr_codes/qr_meja_A3.svg" alt="QR Meja A3">
+      </div>
+      <div class="code-badge">KAFECONTOH-A3</div>
+      <div class="instructions">Scan untuk pesan di Meja A3</div>
+    </div>
+
+    <!-- MEJA A4 -->
+    <div class="card">
+      <div class="cafe-tag">Kafe Contoh</div>
+      <h2>Meja A4</h2>
+      <div class="qr-container">
+        <img src="qr_codes/qr_meja_A4.svg" alt="QR Meja A4">
+      </div>
+      <div class="code-badge">KAFECONTOH-A4</div>
+      <div class="instructions">Scan untuk pesan di Meja A4</div>
+    </div>
+
+    <!-- MEJA A5 -->
+    <div class="card">
+      <div class="cafe-tag">Kafe Contoh</div>
+      <h2>Meja A5</h2>
+      <div class="qr-container">
+        <img src="qr_codes/qr_meja_A5.svg" alt="QR Meja A5">
+      </div>
+      <div class="code-badge">KAFECONTOH-A5</div>
+      <div class="instructions">Scan untuk pesan di Meja A5</div>
+    </div>
+
+    <!-- MEJA A6 -->
+    <div class="card">
+      <div class="cafe-tag">Kafe Contoh</div>
+      <h2>Meja A6</h2>
+      <div class="qr-container">
+        <img src="qr_codes/qr_meja_A6.svg" alt="QR Meja A6">
+      </div>
+      <div class="code-badge">KAFECONTOH-A6</div>
+      <div class="instructions">Scan untuk pesan di Meja A6</div>
+    </div>
+
   </div>
 
-  <div class="card">
-    <h2>Meja A3</h2>
-    <p>Kafe Contoh</p>
-    <img src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=KAFECONTOH-A3" alt="QR A3">
-    <div class="code">KAFECONTOH-A3</div>
-  </div>
-
-  <div class="card">
-    <h2>Meja A4</h2>
-    <p>Kafe Contoh</p>
-    <img src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=KAFECONTOH-A4" alt="QR A4">
-    <div class="code">KAFECONTOH-A4</div>
-  </div>
-
-  <div class="card">
-    <h2>Meja A5</h2>
-    <p>Kafe Contoh</p>
-    <img src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=KAFECONTOH-A5" alt="QR A5">
-    <div class="code">KAFECONTOH-A5</div>
-  </div>
-
-  <div class="card">
-    <h2>Meja A6</h2>
-    <p>Kafe Contoh</p>
-    <img src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=KAFECONTOH-A6" alt="QR A6">
-    <div class="code">KAFECONTOH-A6</div>
-  </div>
-</body></html>
+</body>
+</html>

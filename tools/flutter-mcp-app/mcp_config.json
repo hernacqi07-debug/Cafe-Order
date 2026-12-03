@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "flutter_control": {
+      "command": "python",
+      "args": [
+        "${PLUGIN_ROOT}/server.py"
+      ],
+      "env": {
+        "FLUTTER_PROJECT_PATH": "D:/Cafe_Order_main/Cafe-Order-main",
+        "FLUTTER_BIN": "C:/src/flutter/bin/flutter.bat"
+      }
+    }
+  }
+}

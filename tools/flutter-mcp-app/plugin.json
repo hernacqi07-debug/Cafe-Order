@@ -1,0 +1,10 @@
+{
+  "name": "flutter-mcp-app",
+  "displayName": "Flutter App Manager & Control Hub",
+  "version": "1.0.0",
+  "description": "Interactive MCP App for controlling, previewing, and debugging Flutter applications directly inside Antigravity.",
+  "author": {
+    "name": "Antigravity Assistant"
+  },
+  "keywords": ["flutter", "mcp-app", "ui", "cafe-order"]
+}

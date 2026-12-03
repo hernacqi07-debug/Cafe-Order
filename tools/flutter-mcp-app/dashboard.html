@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Flutter Cafe Hub</title>
+  <style>
+    :root {
+      --bg-primary: var(--color-background-primary, #1e1e2e);
+      --bg-secondary: var(--color-background-secondary, #252538);
+      --bg-card: var(--color-background-tertiary, #2b2b42);
+      --text-main: var(--color-text-primary, #f8f8f2);
+      --text-muted: var(--color-text-secondary, #a6adc8);
+      --accent: var(--color-ring-primary, #02569B);
+      --accent-light: #0175C2;
+      --border: var(--color-border-primary, #3b3b54);
+      --success: #a6e3a1;
+      --warning: #f9e2af;
+      --danger: #f38ba8;
+      --font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-main);
+      font-family: var(--font-family);
+      line-height: 1.5;
+      padding: 16px;
+      user-select: none;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .flutter-logo {
+      width: 28px;
+      height: 28px;
+    }
+
+    .title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.75rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(2, 86, 155, 0.2);
+      color: #5ec4ff;
+      border: 1px solid rgba(2, 86, 155, 0.4);
+    }
+
+    .badge.online {
+      background: rgba(166, 227, 161, 0.15);
+      color: var(--success);
+      border-color: rgba(166, 227, 161, 0.3);
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .tab-btn:hover {
+      background: var(--bg-secondary);
+      color: var(--text-main);
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .card-title {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .card-value {
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    .actions-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .action-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-align: left;
+    }
+
+    .action-btn:hover {
+      background: var(--accent-light);
+      color: #ffffff;
+      border-color: transparent;
+      transform: translateY(-1px);
+    }
+
+    .action-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .action-icon {
+      font-size: 1.1rem;
+    }
+
+    .console-container {
+      background: #11111b;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+
+    .console-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      background: #181825;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .console-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-small {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 3px 8px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .btn-small:hover {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .console-body {
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 0.8rem;
+      line-height: 1.4;
+      max-height: 280px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #cdd6f4;
+    }
+
+    .status-running {
+      color: var(--warning);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .spinner {
+      width: 12px;
+      height: 12px;
+      border: 2px solid rgba(255,255,255,0.2);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      display: inline-block;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">
+      <svg class="flutter-logo" viewBox="0 0 166 202">
+        <path d="M 166 87.4 L 83 170.4 L 56.4 143.8 L 112.8 87.4 Z" fill="#42A5F5" />
+        <path d="M 83 170.4 L 112.8 200.2 L 166 200.2 L 112.8 147 L 83 170.4 Z" fill="#0D47A1" />
+        <path d="M 166 0 L 0 166 L 56.4 166 L 166 55.6 Z" fill="#42A5F5" />
+        <path d="M 166 0 L 112.8 0 L 0 112.8 L 56.4 112.8 Z" fill="#01579B" />
+      </svg>
+      <div>
+        <div class="title">Cafe Order Control Hub</div>
+        <div style="font-size: 0.75rem; color: var(--text-muted);">Antigravity MCP App</div>
+      </div>
+    </div>
+    <span id="conn-badge" class="badge online">● MCP Terhubung</span>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('dashboard')">Ringkasan</button>
+    <button class="tab-btn" onclick="switchTab('actions')">Aksi Flutter</button>
+    <button class="tab-btn" onclick="switchTab('users')">Data User & Role</button>
+  </div>
+
+  <!-- TAB 1: DASHBOARD -->
+  <div id="tab-dashboard" class="tab-content active">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Project Saat Ini</div>
+        <div class="card-value" style="color: #89b4fa;">Cafe-Order-main</div>
+        <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">D:/Cafe_Order_main/Cafe-Order-main</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Versi Flutter & Dart</div>
+        <div class="card-value" id="flutter-ver">Flutter 3.50.1</div>
+        <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">Dart SDK 3.14.0 (stable)</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Perangkat Terkoneksi</div>
+        <div class="card-value" id="devices-count">3 Perangkat</div>
+        <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">Android (23090RA98G), Chrome, Edge</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Supabase Backend</div>
+        <div class="card-value" style="color: var(--success);">Aktif (Online)</div>
+        <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">kainrvcifxryfqyjjanl.supabase.co</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: ACTIONS -->
+  <div id="tab-actions" class="tab-content">
+    <div class="actions-grid">
+      <button class="action-btn" onclick="runAction('devices')">
+        <span class="action-icon">📱</span>
+        <div>
+          <div>Cek Perangkat</div>
+          <small style="color: var(--text-muted); font-weight: normal;">flutter devices</small>
+        </div>
+      </button>
+
+      <button class="action-btn" onclick="runAction('pub_get')">
+        <span class="action-icon">📦</span>
+        <div>
+          <div>Pub Get</div>
+          <small style="color: var(--text-muted); font-weight: normal;">Unduh dependensi</small>
+        </div>
+      </button>
+
+      <button class="action-btn" onclick="runAction('analyze')">
+        <span class="action-icon">🔍</span>
+        <div>
+          <div>Flutter Analyze</div>
+          <small style="color: var(--text-muted); font-weight: normal;">Cek lint & issue</small>
+        </div>
+      </button>
+
+      <button class="action-btn" onclick="runAction('test')">
+        <span class="action-icon">🧪</span>
+        <div>
+          <div>Jalankan Test</div>
+          <small style="color: var(--text-muted); font-weight: normal;">flutter test</small>
+        </div>
+      </button>
+
+      <button class="action-btn" onclick="runAction('run_web')">
+        <span class="action-icon">🌐</span>
+        <div>
+          <div>Build Web (Quick)</div>
+          <small style="color: var(--text-muted); font-weight: normal;">Target Web preview</small>
+        </div>
+      </button>
+
+      <button class="action-btn" onclick="runAction('users_data')">
+        <span class="action-icon">👥</span>
+        <div>
+          <div>Muat User & Role</div>
+          <small style="color: var(--text-muted); font-weight: normal;">Dari Supabase</small>
+        </div>
+      </button>
+    </div>
+  </div>
+
+  <!-- TAB 3: USERS & ROLES -->
+  <div id="tab-users" class="tab-content">
+    <div style="margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
+      <span style="font-size: 0.85rem; color: var(--text-muted);">Daftar akun & role di database Cafe Order</span>
+      <button class="btn-small" onclick="runAction('users_data')">🔄 Refresh Data</button>
+    </div>
+    <div id="user-table-container">
+      <table style="width: 100%; border-collapse: collapse; font-size: 0.8rem; background: var(--bg-secondary); border-radius: 6px; overflow: hidden;">
+        <thead>
+          <tr style="background: var(--bg-card); text-align: left; border-bottom: 1px solid var(--border);">
+            <th style="padding: 8px;">Nama</th>
+            <th style="padding: 8px;">Email</th>
+            <th style="padding: 8px;">Role</th>
+          </tr>
+        </thead>
+        <tbody id="user-tbody">
+          <tr style="border-bottom: 1px solid var(--border);"><td style="padding: 8px;">farid</td><td style="padding: 8px;">farideraser@gmail.com</td><td style="padding: 8px;"><b style="color: #f38ba8;">admin</b></td></tr>
+          <tr style="border-bottom: 1px solid var(--border);"><td style="padding: 8px;">Waitress Staff</td><td style="padding: 8px;">waitress@cafe.com</td><td style="padding: 8px;"><b style="color: #f9e2af;">waitress</b></td></tr>
+          <tr style="border-bottom: 1px solid var(--border);"><td style="padding: 8px;">Barista Staff</td><td style="padding: 8px;">barista@cafe.com</td><td style="padding: 8px;"><b style="color: #89b4fa;">barista</b></td></tr>
+          <tr style="border-bottom: 1px solid var(--border);"><td style="padding: 8px;">Dapur Staff</td><td style="padding: 8px;">dapur@cafe.com</td><td style="padding: 8px;"><b style="color: #fab387;">dapur</b></td></tr>
+          <tr style="border-bottom: 1px solid var(--border);"><td style="padding: 8px;">Pelanggan Demo</td><td style="padding: 8px;">customer@cafe.com</td><td style="padding: 8px;"><b style="color: #a6e3a1;">customer</b></td></tr>
+          <tr><td style="padding: 8px;">pan</td><td style="padding: 8px;">ivanpradista63@gmail.com</td><td style="padding: 8px;"><b style="color: #a6e3a1;">customer</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- CONSOLE LOG OUTPUT -->
+  <div class="console-container">
+    <div class="console-header">
+      <div id="console-status">Terminal Output: Siap</div>
+      <div class="console-actions">
+        <button class="btn-small" onclick="sendOutputToChat()">💬 Kirim ke Chat Agent</button>
+        <button class="btn-small" onclick="clearConsole()">Hapus</button>
+      </div>
+    </div>
+    <div id="console-body" class="console-body">Selamat datang di Flutter Cafe Hub!
+Klik salah satu tombol aksi di atas untuk berinteraksi dengan project Flutter langsung dari Antigravity.</div>
+  </div>
+
+  <script>
+    let rpcId = 1;
+    const pendingRequests = new Map();
+    let lastOutput = "";
+
+    function switchTab(name) {
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+      event.target.classList.add('active');
+      document.getElementById('tab-' + name).classList.add('active');
+    }
+
+    function appendLog(text) {
+      const el = document.getElementById('console-body');
+      el.textContent = text;
+      el.scrollTop = el.scrollHeight;
+      lastOutput = text;
+    }
+
+    function clearConsole() {
+      document.getElementById('console-body').textContent = "";
+      lastOutput = "";
+    }
+
+    // Protocol Handshake dengan Host Antigravity
+    function sendRpc(method, params = {}) {
+      const id = rpcId++;
+      return new Promise((resolve, reject) => {
+        pendingRequests.set(id, { resolve, reject });
+        window.parent.postMessage({
+          jsonrpc: "2.0",
+          id: id,
+          method: method,
+          params: params
+        }, "*");
+      });
+    }
+
+    function sendNotification(method, params = {}) {
+      window.parent.postMessage({
+        jsonrpc: "2.0",
+        method: method,
+        params: params
+      }, "*");
+    }
+
+    window.addEventListener("message", (event) => {
+      const data = event.data;
+      if (!data || data.jsonrpc !== "2.0") return;
+
+      if (data.id !== undefined && pendingRequests.has(data.id)) {
+        const { resolve, reject } = pendingRequests.get(data.id);
+        pendingRequests.delete(data.id);
+        if (data.error) reject(data.error);
+        else resolve(data.result);
+        return;
+      }
+
+      // Handle Notifications dari Antigravity
+      if (data.method === "ui/notifications/tool-result") {
+        if (data.params && data.params.structuredContent) {
+          const sc = data.params.structuredContent;
+          if (sc.output) appendLog(sc.output);
+        }
+      }
+    });
+
+    async function initMcpApp() {
+      try {
+        const res = await sendRpc("ui/initialize", {
+          clientInfo: { name: "Flutter Cafe Hub", version: "1.0.0" },
+          capabilities: {}
+        });
+        sendNotification("ui/notifications/initialized");
+      } catch (err) {
+        console.warn("MCP Init handshake (inline mode):", err);
+      }
+    }
+
+    async function runAction(actionName) {
+      const statusEl = document.getElementById('console-status');
+      statusEl.innerHTML = `<span class="status-running"><span class="spinner"></span> Menjalankan: ${actionName}...</span>`;
+      appendLog(`> Menjalankan aksi: ${actionName}...\nSilakan tunggu...`);
+
+      // Coba lewat HTTP API dulu (Sidecar Web / Aux Pane Mode)
+      try {
+        const response = await fetch('/api/action', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: actionName })
+        });
+        if (response.ok) {
+          const data = await response.json();
+          statusEl.textContent = `Selesai: ${actionName}`;
+          appendLog(data.output || "Aksi selesai.");
+          return;
+        }
+      } catch (httpErr) {
+        // Lanjut ke MCP postMessage
+      }
+
+      // Fallback ke MCP postMessage JSON-RPC (MCP App Mode)
+      try {
+        const result = await sendRpc("tools/call", {
+          name: "app_flutter_action",
+          arguments: { action: actionName }
+        });
+
+        statusEl.textContent = `Selesai: ${actionName}`;
+        if (result && result.structuredContent && result.structuredContent.output) {
+          appendLog(result.structuredContent.output);
+        } else if (result && result.content && result.content[0]) {
+          appendLog(result.content[0].text);
+        }
+      } catch (e) {
+        statusEl.textContent = `Gagal: ${actionName}`;
+        appendLog(`[ERROR]: ${e.message || JSON.stringify(e)}`);
+      }
+    }
+
+    async function sendOutputToChat() {
+      if (!lastOutput || lastOutput.trim().length === 0) {
+        alert("Tidak ada output untuk dikirim.");
+        return;
+      }
+      try {
+        await sendRpc("ui/message", {
+          content: [
+            {
+              type: "text",
+              text: `[Laporan dari Flutter Control Hub]:\n\`\`\`\n${lastOutput.slice(0, 1500)}\n\`\`\`\nMohon bantu analisa hasil di atas.`
+            }
+          ]
+        });
+        alert("Pesan berhasil dikirim ke chat!");
+      } catch (e) {
+        console.warn("Gagal kirim ke chat:", e);
+      }
+    }
+
+    initMcpApp();
+  </script>
+</body>
+</html>

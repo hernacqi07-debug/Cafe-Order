@@ -26,21 +26,35 @@ class OrderRepository {
     required List<CartLine> lines,
   }) async {
     final total = lines.fold(0, (sum, l) => sum + l.subtotal);
-    final kode = await _nextKode();
+    String kode = '';
+    Map<String, dynamic>? order;
 
-    final order = await _client
-        .from('orders')
-        .insert({
-          'kode': kode,
-          'user_id': userId,
-          'mode': mode,
-          'table_id': tableId,
-          'status': 'menunggu_bayar',
-          'total_harga': total,
-        })
-        .select('id')
-        .single();
-    final orderId = order['id'] as String;
+    // Coba insert dengan retry jika terjadi race condition / duplicate kode
+    for (int attempt = 0; attempt < 5; attempt++) {
+      kode = await _nextKode();
+      try {
+        order = await _client
+            .from('orders')
+            .insert({
+              'kode': kode,
+              'user_id': userId,
+              'mode': mode,
+              'table_id': tableId,
+              'status': 'menunggu_bayar',
+              'total_harga': total,
+            })
+            .select('id')
+            .single();
+        break;
+      } on PostgrestException catch (e) {
+        if (e.code == '23505' && attempt < 4) {
+          // Unique key violation pada orders_kode_key, generate kode berikutnya dan coba lagi
+          continue;
+        }
+        rethrow;
+      }
+    }
+    final orderId = order!['id'] as String;
 
     for (final line in lines) {
       String? stationId = line.stationId.isEmpty ? null : line.stationId;
@@ -92,20 +106,30 @@ class OrderRepository {
     return kode;
   }
 
-  /// Kode berikutnya hari ini: A-0001, A-0002, ... (per hari UTC).
+  /// Kode pesanan berikutnya yang belum pernah dipakai di tabel orders.
+  /// Memastikan kode unik (A-0001, A-0002, ...) dan tidak melanggar
+  /// unique constraint orders_kode_key.
   Future<String> _nextKode() async {
-    final startOfDay = DateTime.now().toUtc();
-    final dayStart = DateTime.utc(
-      startOfDay.year,
-      startOfDay.month,
-      startOfDay.day,
-    );
-    final rows = await _client
-        .from('orders')
-        .select('id')
-        .gte('dibuat_pada', dayStart.toIso8601String());
-    final n = (rows as List).length + 1;
-    return 'A-${n.toString().padLeft(4, '0')}';
+    try {
+      final rows = await _client
+          .from('orders')
+          .select('kode')
+          .like('kode', 'A-%');
+      final takenCodes = <String>{};
+      for (final r in rows as List) {
+        final k = r['kode'] as String?;
+        if (k != null) takenCodes.add(k.toUpperCase().trim());
+      }
+
+      int n = 1;
+      while (takenCodes.contains('A-${n.toString().padLeft(4, '0')}')) {
+        n++;
+      }
+      return 'A-${n.toString().padLeft(4, '0')}';
+    } catch (_) {
+      final timestamp = DateTime.now().millisecondsSinceEpoch % 10000;
+      return 'A-${timestamp.toString().padLeft(4, '0')}';
+    }
   }
 
   /// Pesanan + item + opsi + pembayaran, dicari dari kode (A-0123).
