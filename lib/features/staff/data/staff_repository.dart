@@ -35,7 +35,11 @@ class StaffRepository {
         )
         .eq('station_id', stationId)
         .inFilter('status', const ['masuk', 'sedang_dibuat', 'siap_diambil'])
-        .neq('orders.status', 'dibatalkan')
+        .inFilter('orders.status', const [
+          'masuk',
+          'sedang_dibuat',
+          'siap_diambil',
+        ])
         .order('waktu_pesan', referencedTable: 'orders', ascending: true);
     return List<Map<String, dynamic>>.from(res);
   }
@@ -124,6 +128,11 @@ class StaffRepository {
         .from('orders')
         .update({'status': next})
         .eq('id', orderId)
-        .neq('status', 'dibatalkan');
+        .inFilter('status', const [
+          'masuk',
+          'sedang_dibuat',
+          'siap_diambil',
+          'selesai',
+        ]);
   }
 }
