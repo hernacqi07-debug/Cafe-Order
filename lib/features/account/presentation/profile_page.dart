@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/theme/cafe_design.dart';
@@ -27,6 +28,8 @@ class _ProfilePageState extends State<ProfilePage> {
   Map<String, dynamic>? _profile;
   bool _editing = false;
   bool _saving = false;
+  bool _uploadingPhoto = false;
+  final _picker = ImagePicker();
   final _namaController = TextEditingController();
   final _noHpController = TextEditingController();
 
@@ -59,7 +62,7 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       final row = await Supabase.instance.client
           .from('users')
-          .select('nama, email, no_hp, member_code, role, dibuat_pada')
+          .select('nama, email, no_hp, foto_url, member_code, role, dibuat_pada')
           .eq('id', uid)
           .maybeSingle();
       if (!mounted) return;
@@ -111,6 +114,134 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  Future<void> _pickAndUploadPhoto(ImageSource source) async {
+    final uid = widget.auth.currentUser?.id;
+    if (uid == null || _uploadingPhoto) return;
+    try {
+      final picked = await _picker.pickImage(
+        source: source,
+        maxWidth: 800,
+        imageQuality: 85,
+        preferredCameraDevice: CameraDevice.front,
+      );
+      if (picked == null) return;
+      setState(() => _uploadingPhoto = true);
+
+      final bytes = await picked.readAsBytes();
+      final name = picked.name;
+      final ext = name.contains('.') ? name.split('.').last.toLowerCase() : 'jpg';
+      final safeExt = const {'jpg', 'jpeg', 'png', 'webp'}.contains(ext)
+          ? ext
+          : 'jpg';
+      final contentType = switch (safeExt) {
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        _ => 'image/jpeg',
+      };
+      final path = '$uid/avatar.$safeExt';
+      final client = Supabase.instance.client;
+      await client.storage.from('profile-photos').uploadBinary(
+            path,
+            bytes,
+            fileOptions: FileOptions(contentType: contentType, upsert: true),
+          );
+      final publicUrl = client.storage.from('profile-photos').getPublicUrl(path);
+      final versionedUrl =
+          '$publicUrl?t=${DateTime.now().millisecondsSinceEpoch}';
+
+      await client
+          .from('users')
+          .update({'foto_url': versionedUrl})
+          .eq('id', uid);
+
+      if (!mounted) return;
+      setState(() {
+        _uploadingPhoto = false;
+        _profile = {...?_profile, 'foto_url': versionedUrl};
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Foto profil berhasil diperbarui.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _uploadingPhoto = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal mengunggah foto profil: $e')),
+      );
+    }
+  }
+
+  Future<void> _removePhoto() async {
+    final uid = widget.auth.currentUser?.id;
+    if (uid == null || _uploadingPhoto) return;
+    setState(() => _uploadingPhoto = true);
+    try {
+      await Supabase.instance.client
+          .from('users')
+          .update({'foto_url': null})
+          .eq('id', uid);
+      if (!mounted) return;
+      setState(() {
+        _uploadingPhoto = false;
+        _profile = {...?_profile, 'foto_url': null};
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Foto profil dihapus.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _uploadingPhoto = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal menghapus foto: $e')),
+      );
+    }
+  }
+
+  void _showPhotoOptions() {
+    final hasPhoto = ((_profile?['foto_url'] as String?) ?? '').isNotEmpty;
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetCtx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined),
+              title: const Text('Ambil foto dari Kamera'),
+              onTap: () {
+                Navigator.of(sheetCtx).pop();
+                _pickAndUploadPhoto(ImageSource.camera);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Pilih dari Galeri'),
+              onTap: () {
+                Navigator.of(sheetCtx).pop();
+                _pickAndUploadPhoto(ImageSource.gallery);
+              },
+            ),
+            if (hasPhoto)
+              ListTile(
+                leading: const Icon(
+                  Icons.delete_outline,
+                  color: CafeColors.danger,
+                ),
+                title: const Text(
+                  'Hapus foto profil',
+                  style: TextStyle(color: CafeColors.danger),
+                ),
+                onTap: () {
+                  Navigator.of(sheetCtx).pop();
+                  _removePhoto();
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final nama = (_profile?['nama'] as String?) ?? '';
@@ -119,6 +250,7 @@ class _ProfilePageState extends State<ProfilePage> {
         '';
     final role = (_profile?['role'] as String?) ?? 'customer';
     final memberCode = (_profile?['member_code'] as String?) ?? '';
+    final fotoUrl = (_profile?['foto_url'] as String?) ?? '';
     final initial = nama.isEmpty ? '?' : nama[0].toUpperCase();
 
     return Scaffold(
@@ -167,18 +299,74 @@ class _ProfilePageState extends State<ProfilePage> {
                   child: Column(
                     children: [
                       const SizedBox(height: 12),
-                      Container(
-                        width: 72,
-                        height: 72,
-                        decoration: const BoxDecoration(
-                          color: CafeColors.cream,
-                          shape: BoxShape.circle,
+                      InkWell(
+                        onTap: _uploadingPhoto ? null : _showPhotoOptions,
+                        customBorder: const CircleBorder(),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Container(
+                              width: 88,
+                              height: 88,
+                              decoration: const BoxDecoration(
+                                color: CafeColors.cream,
+                                shape: BoxShape.circle,
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              alignment: Alignment.center,
+                              child: _uploadingPhoto
+                                  ? const SizedBox(
+                                      width: 24,
+                                      height: 24,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: CafeColors.accent,
+                                      ),
+                                    )
+                                  : fotoUrl.isNotEmpty
+                                      ? Image.network(
+                                          fotoUrl,
+                                          width: 88,
+                                          height: 88,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, _, _) => Text(
+                                            initial,
+                                            style: CafeText.greeting,
+                                          ),
+                                        )
+                                      : Text(
+                                          initial,
+                                          style: CafeText.greeting,
+                                        ),
+                            ),
+                            Positioned(
+                              right: 0,
+                              bottom: 0,
+                              child: Container(
+                                width: 28,
+                                height: 28,
+                                decoration: BoxDecoration(
+                                  color: CafeColors.accent,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: CafeColors.background,
+                                    width: 2,
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.camera_alt_outlined,
+                                  size: 14,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          initial,
-                          style: CafeText.greeting,
-                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Ketuk foto untuk ubah (Kamera / Galeri)',
+                        style: CafeText.menuMeta,
                       ),
                       const SizedBox(height: 12),
                       Text(

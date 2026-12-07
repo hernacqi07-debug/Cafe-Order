@@ -27,7 +27,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Untuk scan QR meja saat dine-in.</string>
+	<string>Untuk scan QR meja saat dine-in dan mengambil foto profil.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Untuk memilih foto profil dari galeri.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

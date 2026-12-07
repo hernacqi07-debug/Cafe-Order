@@ -53,6 +53,7 @@ class _HomePageState extends State<HomePage> {
   String? _menusError;
   String _cafeName = '';
   String _userName = '';
+  String _userPhotoUrl = '';
   List<Map<String, dynamic>> _menus = [];
   int? _freeTables;
   Map<String, dynamic>? _activeOrder;
@@ -146,7 +147,11 @@ class _HomePageState extends State<HomePage> {
       uid == null
           ? Future<Map<String, dynamic>?>.value()
           : _guard(
-              client.from('users').select('nama').eq('id', uid).maybeSingle(),
+              client
+                  .from('users')
+                  .select('nama, foto_url')
+                  .eq('id', uid)
+                  .maybeSingle(),
             ),
       _guard(client.from('tables').select('status')),
       uid == null
@@ -218,6 +223,7 @@ class _HomePageState extends State<HomePage> {
         _cafeName = cafeRow!['nama'] as String;
       }
       _userName = displayName;
+      _userPhotoUrl = (profileRow?['foto_url'] as String?)?.trim() ?? '';
       _freeTables = tables
           ?.where((t) => (t as Map)['status'] == 'kosong')
           .length;
@@ -908,11 +914,34 @@ class _HomePageState extends State<HomePage> {
           () => context.push('/history'),
         ),
         const SizedBox(width: 8),
-        _circleButton(
-          Icons.person_outline,
-          CafeColors.cream,
-          _showProfileSheet,
-        ),
+        _userPhotoUrl.isNotEmpty
+            ? InkWell(
+                onTap: _showProfileSheet,
+                customBorder: const CircleBorder(),
+                child: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: const BoxDecoration(
+                    color: CafeColors.cream,
+                    shape: BoxShape.circle,
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Image.network(
+                    _userPhotoUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const Icon(
+                      Icons.person_outline,
+                      size: 20,
+                      color: CafeColors.ink,
+                    ),
+                  ),
+                ),
+              )
+            : _circleButton(
+                Icons.person_outline,
+                CafeColors.cream,
+                _showProfileSheet,
+              ),
       ],
     );
   }

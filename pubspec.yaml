@@ -43,6 +43,7 @@ dependencies:
   url_launcher: ^6.3.1
   desktop_drop: 0.8.0
   file_picker: 13.5.0
+  image_picker: ^1.2.4
 
 dev_dependencies:
   flutter_test:
