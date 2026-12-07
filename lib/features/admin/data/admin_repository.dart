@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Operasi admin ke Supabase (C1–C7).
@@ -96,6 +98,35 @@ class AdminRepository {
 
   Future<void> deleteMenu(String menuId) async {
     await _client.from('menus').delete().eq('id', menuId);
+  }
+
+  /// Unggah foto menu ke bucket `menu-photos` dan kembalikan URL publiknya.
+  Future<String> uploadMenuPhoto({
+    required Uint8List bytes,
+    required String filename,
+  }) async {
+    final ext = filename.contains('.')
+        ? filename.split('.').last.toLowerCase()
+        : 'jpg';
+    final safeExt = const {'jpg', 'jpeg', 'png', 'webp', 'gif'}.contains(ext)
+        ? ext
+        : 'jpg';
+    final contentType = switch (safeExt) {
+      'png' => 'image/png',
+      'webp' => 'image/webp',
+      'gif' => 'image/gif',
+      _ => 'image/jpeg',
+    };
+    final path = 'menus/${DateTime.now().millisecondsSinceEpoch}.$safeExt';
+    await _client.storage.from('menu-photos').uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(
+            contentType: contentType,
+            upsert: true,
+          ),
+        );
+    return _client.storage.from('menu-photos').getPublicUrl(path);
   }
 
   // ── Opsi menu ─────────────────────────────────────────────────
