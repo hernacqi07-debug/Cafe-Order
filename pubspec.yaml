@@ -41,8 +41,8 @@ dependencies:
   # Scan QR meja (alur meja) + buka petunjuk arah di Google Maps.
   mobile_scanner: ^7.1.2
   url_launcher: ^6.3.1
-  file_picker: ^7.0.2
-  desktop_drop: ^0.9.2
+  desktop_drop: 0.8.0
+  file_picker: 13.5.0
 
 dev_dependencies:
   flutter_test:

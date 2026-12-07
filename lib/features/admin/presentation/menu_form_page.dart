@@ -287,14 +287,11 @@ class _MenuFormPageState extends State<MenuFormPage> {
 
   Future<void> _pickImage() async {
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.image,
-        withData: true,
-      );
-      if (result == null || result.files.isEmpty) return;
-      final file = result.files.single;
-      final bytes = file.bytes;
-      if (bytes == null) return;
+      final files = await FilePicker.pickFiles(type: FileType.image);
+      if (files.isEmpty) return;
+      final file = files.first;
+      final bytes = await file.xFile.readAsBytes();
+      if (!mounted) return;
       _setImageBytes(bytes, file.name);
     } catch (e) {
       if (!mounted) return;
@@ -349,17 +346,15 @@ class _MenuFormPageState extends State<MenuFormPage> {
         ),
         const SizedBox(height: 8),
         DropTarget(
-          acceptedKinds: const {DropItemKind.file},
-          onEnter: (_) => setState(() => _dragging = true),
-          onLeave: () => setState(() => _dragging = false),
-          onDrop: (details) async {
+          onDragEntered: (_) => setState(() => _dragging = true),
+          onDragExited: (_) => setState(() => _dragging = false),
+          onDragDone: (details) async {
             setState(() => _dragging = false);
-            final fileItem =
-                details.items.whereType<DropFileItem>().firstOrNull;
-            if (fileItem == null) return;
-            final bytes = await fileItem.file.readAsBytes();
+            if (details.files.isEmpty) return;
+            final xfile = details.files.first;
+            final bytes = await xfile.readAsBytes();
             if (!mounted) return;
-            _setImageBytes(bytes, fileItem.name);
+            _setImageBytes(bytes, xfile.name);
           },
           child: InkWell(
             onTap: _pickImage,
