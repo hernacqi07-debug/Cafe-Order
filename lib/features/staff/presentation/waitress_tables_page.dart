@@ -168,7 +168,7 @@ class _WaitressTablesPageState extends State<WaitressTablesPage> {
                         height: 50,
                         width: double.infinity,
                         child: ElevatedButton.icon(
-                          onPressed: () => context.go('/staff/scan'),
+                          onPressed: () => context.push('/staff/scan'),
                           icon: const Icon(Icons.qr_code_scanner),
                           label: Text(
                             'Scan QR meja',

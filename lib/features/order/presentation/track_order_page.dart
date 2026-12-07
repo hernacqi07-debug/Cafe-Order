@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -5,7 +7,6 @@ import '../../../core/theme/cafe_design.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/cafe_bottom_nav.dart';
 import '../data/order_repository.dart';
-import 'widgets/order_item_tile.dart';
 
 /// Lacak Pesanan — sesuai desain Figma "Pemrograman-Mobile"
 /// (frame Customer · Lacak pesanan).
@@ -34,6 +35,7 @@ class TrackOrderPage extends StatefulWidget {
 }
 
 class _TrackOrderPageState extends State<TrackOrderPage> {
+  Timer? _timer;
   bool _loading = true;
   String? _error;
   Map<String, dynamic>? _order;
@@ -44,13 +46,25 @@ class _TrackOrderPageState extends State<TrackOrderPage> {
   void initState() {
     super.initState();
     _load();
+    _timer = Timer.periodic(
+      const Duration(seconds: 10),
+      (_) => _load(silent: true),
+    );
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       Map<String, dynamic>? order;
       if (widget.kode != null) {
@@ -108,44 +122,6 @@ class _TrackOrderPageState extends State<TrackOrderPage> {
     }
   }
 
-  Future<void> _cancel() async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Batalkan pesanan?'),
-        content: const Text(
-          'Pesanan yang dibatalkan tidak bisa dikembalikan. '
-          'Pembayaran QRIS yang sudah berhasil akan diproses refund '
-          'oleh cafe.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Tidak'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Ya, batalkan'),
-          ),
-        ],
-      ),
-    );
-    if (confirm != true || !mounted || _order == null) return;
-    try {
-      await widget.orders.cancelOrder(orderId: _order!['id'] as String);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pesanan dibatalkan')),
-      );
-      context.go('/');
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal membatalkan: $e')),
-      );
-    }
-  }
-
   static const _steps = [
     ('Masuk', 'pembayaran berhasil'),
     ('Sedang Dibuat', 'bar & dapur mengerjakan'),
@@ -197,7 +173,7 @@ class _TrackOrderPageState extends State<TrackOrderPage> {
             ? null
             : IconButton(
                 icon: const Icon(Icons.arrow_back, color: CafeColors.ink),
-                onPressed: () => context.pop(),
+                onPressed: () => context.canPop() ? context.pop() : context.go('/'),
               ),
         title: Text('Lacak pesanan', style: CafeText.pageTitle),
         centerTitle: false,
@@ -397,17 +373,16 @@ class _TrackOrderPageState extends State<TrackOrderPage> {
           ),
           const SizedBox(height: 12),
           for (final item in items) ...[
-            OrderItemTile(
-              qty: (item['jumlah'] as num?)?.toInt() ?? 1,
-              nama: item['nama_snapshot'] as String? ?? '-',
-              hargaSatuan:
-                  (item['harga_satuan_snapshot'] as num?)?.toInt() ?? 0,
-              optionsSummary: _itemOptionsSummary(item),
-              catatan: item['catatan'] as String? ?? '',
+            _kdsStyleItemCard(
+              item: item,
+              kode: order['kode'] as String? ?? '-',
+              mode: mode,
+              tableKode: tableKode,
+              waktuPesan: waktuPesan,
             ),
-            const Divider(color: CafeColors.border, height: 1),
+            const SizedBox(height: 12),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: 4),
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -423,75 +398,121 @@ class _TrackOrderPageState extends State<TrackOrderPage> {
               ],
             ),
           ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: CafeColors.warnBg,
-              borderRadius: BorderRadius.circular(12),
+          const SizedBox(height: 12),
+          Center(
+            child: Text(
+              'Refresh otomatis tiap 10 detik.',
+              style: CafeText.menuMeta,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  status == 'masuk'
-                      ? 'Pesanan baru masuk'
-                      : 'Pesanan sedang dibuat',
-                  style: CafeText.toggleTitle,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Pembatalan hanya tersedia saat Menunggu Bayar atau '
-                  'Masuk. Untuk kendala saat proses pembuatan, hubungi staf.',
-                  style: CafeText.cardSub,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => ScaffoldMessenger.of(context)
-                      .showSnackBar(
-                    const SnackBar(
-                      content: Text('Hubungi staf di kasir untuk bantuan'),
-                    ),
-                  ),
-                  icon: const Icon(Icons.support_agent_outlined, size: 18),
-                  label: const Text('Hubungi staf'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: CafeColors.ink,
-                    side: const BorderSide(color: CafeColors.border),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                ),
-              ),
-              if (status == 'masuk') ...[
-                const SizedBox(width: 12),
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: _cancel,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: CafeColors.danger,
-                      side: const BorderSide(color: CafeColors.danger),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    child: const Text('Batalkan pesanan'),
-                  ),
-                ),
-              ],
-            ],
           ),
         ],
       ),
     );
   }
+
+  Widget _kdsStyleItemCard({
+    required Map<String, dynamic> item,
+    required String kode,
+    required String mode,
+    required String? tableKode,
+    required DateTime? waktuPesan,
+  }) {
+    final itemStatus = item['status'] as String? ?? 'masuk';
+    final qty = (item['jumlah'] as num?)?.toInt() ?? 1;
+    final subtotal = (item['subtotal'] as num?)?.toInt() ?? 0;
+    final catatan = item['catatan'] as String?;
+    final stationName = (item['stations'] is Map)
+        ? (item['stations'] as Map)['nama'] as String? ?? ''
+        : '';
+    final options = _itemOptionsSummary(item);
+    final elapsed = waktuPesan == null
+        ? ''
+        : '${DateTime.now().difference(waktuPesan).inMinutes} mnt lalu';
+    final statusColor = _itemStatusColor(itemStatus);
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: CafeColors.border),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(kode, style: CafeText.toggleTitle),
+              const SizedBox(width: 8),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  orderStatusLabel(itemStatus),
+                  style: CafeText.menuMeta.copyWith(
+                    color: statusColor,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (stationName.isNotEmpty) ...[
+                const SizedBox(width: 6),
+                Text('· $stationName', style: CafeText.menuMeta),
+              ],
+              const Spacer(),
+              Text(
+                waktuPesan == null ? '' : hhmm(waktuPesan),
+                style: CafeText.menuMeta,
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${item['nama_snapshot'] ?? '-'} × $qty',
+                  style: CafeText.orderTitle.copyWith(fontSize: 16),
+                ),
+              ),
+              Text(rupiah(subtotal), style: CafeText.menuPrice),
+            ],
+          ),
+          if (options.isNotEmpty) ...[
+            const SizedBox(height: 3),
+            Text(options, style: CafeText.cardSub),
+          ],
+          if (catatan != null && catatan.isNotEmpty) ...[
+            const SizedBox(height: 3),
+            Text('"$catatan"', style: CafeText.itemNote),
+          ],
+          const SizedBox(height: 8),
+          Text(
+            [
+              mode == 'dine_in'
+                  ? 'Dine-in${tableKode == null ? '' : ' · Meja $tableKode'}'
+                  : 'Takeaway',
+              if (elapsed.isNotEmpty) elapsed,
+            ].join(' · '),
+            style: CafeText.menuMeta,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Color _itemStatusColor(String status) => switch (status) {
+        'masuk' => CafeColors.warnText,
+        'sedang_dibuat' => const Color(0xFF1E88E5),
+        'siap_diambil' => CafeColors.accent,
+        'selesai' => const Color(0xFF2E7D32),
+        'dibatalkan' => CafeColors.danger,
+        _ => CafeColors.muted,
+      };
 
   String _itemOptionsSummary(Map<String, dynamic> item) {
     final opts = List<Map<String, dynamic>>.from(

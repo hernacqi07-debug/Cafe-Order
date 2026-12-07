@@ -207,7 +207,7 @@ class _LocationPageState extends State<LocationPage> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: CafeColors.ink),
-          onPressed: () => context.go('/'),
+          onPressed: () => context.canPop() ? context.pop() : context.go('/'),
         ),
         title: Text('Lokasi & meja', style: CafeText.pageTitle),
         centerTitle: false,
@@ -371,7 +371,7 @@ class _LocationPageState extends State<LocationPage> {
                         height: 50,
                         width: double.infinity,
                         child: ElevatedButton.icon(
-                          onPressed: () => context.go('/scan'),
+                          onPressed: () => context.push('/scan'),
                           icon: const Icon(Icons.qr_code_scanner, size: 18),
                           label: Text('Scan QR meja',
                               style: CafeText.buttonLabel),

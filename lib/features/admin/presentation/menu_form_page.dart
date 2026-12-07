@@ -1,8 +1,12 @@
+import 'dart:convert';
+
+import 'package:desktop_drop/desktop_drop.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../../core/theme/cafe_design.dart';
+import '../../../core/widgets/menu_photo.dart';
 import '../data/admin_repository.dart';
 
 /// Tambah / edit menu (C2).
@@ -22,7 +26,6 @@ class MenuFormPage extends StatefulWidget {
 
 class _MenuFormPageState extends State<MenuFormPage> {
   final _repo = AdminRepository();
-  final _picker = ImagePicker();
   final _nama = TextEditingController();
   final _kategori = TextEditingController();
   final _deskripsi = TextEditingController();
@@ -34,11 +37,11 @@ class _MenuFormPageState extends State<MenuFormPage> {
   List<Map<String, dynamic>> _stations = [];
   String? _stationId;
   String? _cafeId;
-  Uint8List? _pickedBytes;
-  String? _pickedName;
   bool _available = true;
   bool _loading = true;
   bool _saving = false;
+  bool _dragging = false;
+  bool _showUrlInput = false;
   String? _error;
 
   @override
@@ -84,35 +87,6 @@ class _MenuFormPageState extends State<MenuFormPage> {
     }
   }
 
-  Future<void> _pickPhoto() async {
-    try {
-      final picked = await _picker.pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 1200,
-        imageQuality: 85,
-      );
-      if (picked == null) return;
-      final bytes = await picked.readAsBytes();
-      if (!mounted) return;
-      setState(() {
-        _pickedBytes = bytes;
-        _pickedName = picked.name;
-        _error = null;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _error = 'Gagal memilih foto: $e');
-    }
-  }
-
-  void _clearPhoto() {
-    setState(() {
-      _pickedBytes = null;
-      _pickedName = null;
-      _foto.clear();
-    });
-  }
-
   Future<void> _save() async {
     final harga = int.tryParse(_harga.text.trim());
     final waktu = int.tryParse(_waktu.text.trim());
@@ -132,13 +106,6 @@ class _MenuFormPageState extends State<MenuFormPage> {
       _error = null;
     });
     try {
-      var fotoUrl = _foto.text.trim();
-      if (_pickedBytes != null) {
-        fotoUrl = await _repo.uploadMenuPhoto(
-          bytes: _pickedBytes!,
-          filename: _pickedName ?? 'menu.jpg',
-        );
-      }
       await _repo.upsertMenu(
         id: widget.menu?['id'] as String?,
         cafeId: _cafeId!,
@@ -147,7 +114,7 @@ class _MenuFormPageState extends State<MenuFormPage> {
         deskripsi: _deskripsi.text,
         kategori: _kategori.text,
         harga: harga,
-        fotoUrl: fotoUrl,
+        fotoUrl: _foto.text,
         waktuProduksiMenit: waktu,
         batasSimpanMenit: batasSimpan,
         isAvailable: _available,
@@ -260,7 +227,7 @@ class _MenuFormPageState extends State<MenuFormPage> {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  _photoSection(),
+                  _buildImageDropZone(),
                   const SizedBox(height: 16),
                   Row(
                     children: [
@@ -318,119 +285,177 @@ class _MenuFormPageState extends State<MenuFormPage> {
     );
   }
 
-  Widget _photoSection() {
-    final hasUrl = _foto.text.trim().isNotEmpty;
-    final hasPhoto = _pickedBytes != null || hasUrl;
+  Future<void> _pickImage() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.image,
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return;
+      final file = result.files.single;
+      final bytes = file.bytes;
+      if (bytes == null) return;
+      _setImageBytes(bytes, file.name);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = 'Gagal memilih gambar: $e');
+    }
+  }
+
+  void _setImageBytes(Uint8List bytes, String fileName) {
+    if (bytes.length > 2 * 1024 * 1024) {
+      setState(() => _error = 'Ukuran foto maksimal 2 MB.');
+      return;
+    }
+    final lower = fileName.toLowerCase();
+    final mime = lower.endsWith('.png')
+        ? 'image/png'
+        : lower.endsWith('.webp')
+            ? 'image/webp'
+            : 'image/jpeg';
+    final dataUri = 'data:$mime;base64,${base64Encode(bytes)}';
+    setState(() {
+      _foto.text = dataUri;
+      _error = null;
+    });
+  }
+
+  Widget _buildImageDropZone() {
+    final hasPhoto = _foto.text.trim().isNotEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Foto menu (opsional)', style: CafeText.toggleTitle),
-        const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            border: Border.all(color: CafeColors.border),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: _pickedBytes != null
-                    ? Image.memory(
-                        _pickedBytes!,
-                        height: 160,
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                      )
-                    : hasUrl
-                        ? Image.network(
-                            _foto.text.trim(),
-                            height: 160,
-                            width: double.infinity,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => _photoPlaceholder(
-                              'Gagal memuat pratinjau URL foto',
-                            ),
-                          )
-                        : _photoPlaceholder('Belum ada foto dipilih'),
+        Row(
+          children: [
+            Text('Foto menu (opsional)', style: CafeText.toggleTitle),
+            const Spacer(),
+            TextButton(
+              onPressed: () =>
+                  setState(() => _showUrlInput = !_showUrlInput),
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: _saving ? null : _pickPhoto,
-                    icon: const Icon(Icons.photo_library_outlined, size: 18),
-                    label: Text(hasPhoto ? 'Ganti foto' : 'Pilih foto'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: CafeColors.accent,
-                      side: const BorderSide(color: CafeColors.accent),
-                    ),
-                  ),
-                  if (hasPhoto) ...[
-                    const SizedBox(width: 8),
-                    TextButton.icon(
-                      onPressed: _saving ? null : _clearPhoto,
-                      icon: const Icon(
-                        Icons.delete_outline,
-                        size: 18,
-                        color: CafeColors.danger,
-                      ),
-                      label: Text(
-                        'Hapus',
-                        style: CafeText.cardSub.copyWith(
-                          color: CafeColors.danger,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _foto,
-                keyboardType: TextInputType.url,
-                style: CafeText.body,
-                onChanged: (_) {
-                  if (_pickedBytes != null) {
-                    setState(() {
-                      _pickedBytes = null;
-                      _pickedName = null;
-                    });
-                  } else {
-                    setState(() {});
-                  }
-                },
-                decoration: _decoration(
-                  hint: 'Atau tempel URL foto (https://...)',
+              child: Text(
+                _showUrlInput ? 'Sembunyikan URL' : 'Pakai URL',
+                style: CafeText.menuMeta.copyWith(
+                  color: CafeColors.accent,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-            ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        DropTarget(
+          acceptedKinds: const {DropItemKind.file},
+          onEnter: (_) => setState(() => _dragging = true),
+          onLeave: () => setState(() => _dragging = false),
+          onDrop: (details) async {
+            setState(() => _dragging = false);
+            final fileItem =
+                details.items.whereType<DropFileItem>().firstOrNull;
+            if (fileItem == null) return;
+            final bytes = await fileItem.file.readAsBytes();
+            if (!mounted) return;
+            _setImageBytes(bytes, fileItem.name);
+          },
+          child: InkWell(
+            onTap: _pickImage,
+            borderRadius: BorderRadius.circular(14),
+            child: Container(
+              height: 170,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: _dragging ? CafeColors.softGreen : Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: _dragging ? CafeColors.accent : CafeColors.border,
+                  width: _dragging ? 2 : 1,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: hasPhoto
+                  ? Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        MenuPhoto(
+                          fotoUrl: _foto.text.trim(),
+                          kategori: _kategori.text.trim(),
+                          available: _available,
+                          height: 170,
+                        ),
+                        Positioned(
+                          right: 8,
+                          bottom: 8,
+                          child: Row(
+                            children: [
+                              FilledButton.tonalIcon(
+                                onPressed: _pickImage,
+                                icon: const Icon(Icons.edit, size: 16),
+                                label: const Text('Ganti'),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor:
+                                      Colors.white.withValues(alpha: 0.92),
+                                  foregroundColor: CafeColors.ink,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              FilledButton.tonalIcon(
+                                onPressed: () =>
+                                    setState(() => _foto.clear()),
+                                icon: const Icon(Icons.delete_outline,
+                                    size: 16),
+                                label: const Text('Hapus'),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor:
+                                      Colors.white.withValues(alpha: 0.92),
+                                  foregroundColor: CafeColors.danger,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.cloud_upload_outlined,
+                          size: 36,
+                          color: _dragging
+                              ? CafeColors.accent
+                              : CafeColors.muted,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          _dragging
+                              ? 'Lepaskan gambar di sini'
+                              : 'Tarik & lepas gambar di sini',
+                          style: CafeText.toggleTitle,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'atau klik untuk pilih foto (JPG, PNG, WEBP · maks 2 MB)',
+                          style: CafeText.cardSub,
+                        ),
+                      ],
+                    ),
+            ),
           ),
         ),
-      ],
-    );
-  }
-
-  Widget _photoPlaceholder(String label) {
-    return Container(
-      height: 120,
-      width: double.infinity,
-      color: CafeColors.background,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(
-            Icons.add_photo_alternate_outlined,
-            size: 32,
-            color: CafeColors.muted,
+        if (_showUrlInput) ...[
+          const SizedBox(height: 10),
+          TextField(
+            controller: _foto,
+            keyboardType: TextInputType.url,
+            onChanged: (_) => setState(() {}),
+            decoration: _decoration(hint: 'https://...'),
           ),
-          const SizedBox(height: 6),
-          Text(label, style: CafeText.cardSub),
         ],
-      ),
+      ],
     );
   }
 

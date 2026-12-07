@@ -117,7 +117,7 @@ class _ScanTablePageState extends State<ScanTablePage> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: CafeColors.ink),
-          onPressed: () => context.go('/'),
+          onPressed: () => context.canPop() ? context.pop() : context.go('/'),
         ),
         title: Text('Scan QR meja', style: CafeText.pageTitle),
         centerTitle: false,

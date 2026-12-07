@@ -132,7 +132,8 @@ class _WaitressScanPageState extends State<WaitressScanPage> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: CafeColors.ink),
-          onPressed: () => context.go('/staff/tables'),
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go('/staff/tables'),
         ),
         title: Text('Scan QR meja', style: CafeText.pageTitle),
         centerTitle: false,

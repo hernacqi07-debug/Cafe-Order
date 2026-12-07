@@ -212,7 +212,7 @@ class _PayQrisPageState extends State<PayQrisPage> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: CafeColors.ink),
-          onPressed: () => context.pop(),
+          onPressed: () => context.canPop() ? context.pop() : context.go('/'),
         ),
         title: Text('Bayar dengan QRIS', style: CafeText.pageTitle),
         centerTitle: false,

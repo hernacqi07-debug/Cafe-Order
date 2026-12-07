@@ -56,7 +56,7 @@ def run_flutter_cmd(args):
         return f"Error executing flutter command: {e}"
 
 def fetch_supabase_users():
-    url = "https://kainrvcifxryfqyjjanl.supabase.co/rest/v1/users?select=*"
+    url = "https://kainrvcifxryfqyjjanl.supabase.co/rest/v1/users?select=id,nama,email,role,dibuat_pada&order=dibuat_pada.asc"
     api_key = "sb_publishable_9BsKYUzLi5LhneJroN1oRA_RtfGu0H_"
     req = urllib.request.Request(url, headers={
         "apikey": api_key,
@@ -65,10 +65,13 @@ def fetch_supabase_users():
     try:
         with urllib.request.urlopen(req, timeout=10) as response:
             data = json.loads(response.read().decode("utf-8"))
-            lines = [f"{'NAMA':<20} | {'EMAIL':<30} | {'ROLE':<10}"]
-            lines.append("-" * 65)
+            lines = [f"{'NAMA':<20} | {'EMAIL':<28} | {'ROLE':<10} | {'PASSWORD'}"]
+            lines.append("-" * 82)
             for u in data:
-                lines.append(f"{u.get('nama', ''):<20} | {u.get('email', ''):<30} | {u.get('role', ''):<10}")
+                lines.append(
+                    f"{u.get('nama', ''):<20} | {u.get('email', ''):<28} | "
+                    f"{u.get('role', ''):<10} | •••••••• (Terenkripsi Supabase Auth)"
+                )
             return "\n".join(lines)
     except Exception as e:
         return f"Gagal mengambil data user Supabase: {e}"

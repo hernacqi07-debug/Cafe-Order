@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
@@ -17,6 +18,7 @@ import 'features/auth/data/auth_repository.dart';
 /// See docs/WHITE_LABEL.md for the full table of supported defines.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   final config = AppConfig.fromEnvironment();
   await Supabase.initialize(
     url: config.supabaseUrl,

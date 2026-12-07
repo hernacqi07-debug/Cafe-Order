@@ -144,6 +144,7 @@ class OrderRepository {
           'payments(metode, jumlah, status, dibayar_pada), '
           'order_items(id, menu_id, station_id, nama_snapshot, '
           'harga_satuan_snapshot, jumlah, subtotal, catatan, status, '
+          'stations(nama), '
           'order_item_options(nama_opsi_snapshot, nama_value_snapshot, '
           'tambahan_harga_snapshot))',
         )
@@ -159,7 +160,9 @@ class OrderRepository {
         .select(
           'id, kode, mode, status, total_harga, waktu_pesan, '
           'estimasi_siap_pada, dibuat_pada, tables(kode), '
-          'order_items(id, nama_snapshot, jumlah, subtotal)',
+          'order_items(id, nama_snapshot, jumlah, subtotal, status, catatan, '
+          'stations(nama), '
+          'order_item_options(nama_opsi_snapshot, nama_value_snapshot))',
         )
         .eq('user_id', userId)
         .order('dibuat_pada', ascending: false)
@@ -245,6 +248,11 @@ class OrderRepository {
         .eq('id', orderId)
         .inFilter('status', const ['menunggu_bayar', 'masuk']);
     await _client
+        .from('order_items')
+        .update({'status': 'dibatalkan'})
+        .eq('order_id', orderId)
+        .neq('status', 'dibatalkan');
+    await _client
         .from('payments')
         .update({'status': 'gagal'})
         .eq('order_id', orderId)
@@ -262,6 +270,11 @@ class OrderRepository {
         })
         .eq('id', orderId)
         .eq('status', 'menunggu_bayar');
+    await _client
+        .from('order_items')
+        .update({'status': 'dibatalkan'})
+        .eq('order_id', orderId)
+        .neq('status', 'dibatalkan');
     await _client
         .from('payments')
         .update({'status': 'kadaluarsa'})

@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../config/app_config.dart';
 import '../../../core/theme/cafe_design.dart';
 import '../data/auth_repository.dart';
+import 'widgets/auth_brand_slider.dart';
 import 'widgets/auth_field.dart';
 import 'widgets/auth_header.dart';
 
@@ -142,16 +143,8 @@ class _LoginPageState extends State<LoginPage> {
             children: [
               AuthHeader(cafeName: widget.config.cafeName),
               const SizedBox(height: 20),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(24),
-                child: Image.asset(
-                  'assets/images/auth_hero.jpg',
-                  height: 210,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                ),
-              ),
-              const SizedBox(height: 24),
+              const AuthBrandSlider(),
+              const SizedBox(height: 20),
               Text('Selamat datang kembali.', style: CafeText.greeting),
               const SizedBox(height: 8),
               Text(

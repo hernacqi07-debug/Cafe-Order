@@ -30,11 +30,12 @@ class StaffRepository {
         .select(
           'id, order_id, menu_id, nama_snapshot, jumlah, subtotal, '
           'catatan, status, waktu_mulai_dibuat, waktu_siap, '
-          'orders!inner(kode, waktu_pesan, mode, tables(kode)), '
+          'orders!inner(kode, status, alasan_batal, waktu_pesan, mode, tables(kode)), '
           'order_item_options(nama_opsi_snapshot, nama_value_snapshot)',
         )
         .eq('station_id', stationId)
         .inFilter('status', const ['masuk', 'sedang_dibuat', 'siap_diambil'])
+        .neq('orders.status', 'dibatalkan')
         .order('waktu_pesan', referencedTable: 'orders', ascending: true);
     return List<Map<String, dynamic>>.from(res);
   }
@@ -49,11 +50,31 @@ class StaffRepository {
         .select(
           'id, order_id, menu_id, nama_snapshot, jumlah, subtotal, '
           'catatan, status, waktu_mulai_dibuat, waktu_siap, '
-          'orders!inner(kode, waktu_pesan, mode, tables(kode)), '
+          'orders!inner(kode, status, alasan_batal, waktu_pesan, mode, tables(kode)), '
           'order_item_options(nama_opsi_snapshot, nama_value_snapshot)',
         )
         .eq('station_id', stationId)
         .eq('status', 'selesai')
+        .order('waktu_pesan', referencedTable: 'orders', ascending: false)
+        .limit(limit);
+    return List<Map<String, dynamic>>.from(res);
+  }
+
+  /// Daftar item yang dibatalkan untuk satu stasiun (terbaru dulu).
+  Future<List<Map<String, dynamic>>> fetchCancelledItems({
+    required String stationId,
+    int limit = 50,
+  }) async {
+    final res = await _client
+        .from('order_items')
+        .select(
+          'id, order_id, menu_id, nama_snapshot, jumlah, subtotal, '
+          'catatan, status, waktu_mulai_dibuat, waktu_siap, '
+          'orders!inner(kode, status, alasan_batal, dibatalkan_oleh, waktu_pesan, mode, tables(kode)), '
+          'order_item_options(nama_opsi_snapshot, nama_value_snapshot)',
+        )
+        .eq('station_id', stationId)
+        .eq('status', 'dibatalkan')
         .order('waktu_pesan', referencedTable: 'orders', ascending: false)
         .limit(limit);
     return List<Map<String, dynamic>>.from(res);
@@ -86,7 +107,9 @@ class StaffRepository {
         (rows as List).map((r) => r['status'] as String? ?? '').toList();
     if (statuses.isEmpty) return;
     String next;
-    if (statuses.every((s) => s == 'selesai' || s == 'dibatalkan')) {
+    if (statuses.every((s) => s == 'dibatalkan')) {
+      next = 'dibatalkan';
+    } else if (statuses.every((s) => s == 'selesai' || s == 'dibatalkan')) {
       next = 'selesai';
     } else if (statuses.every((s) => s == 'siap_diambil')) {
       next = 'siap_diambil';

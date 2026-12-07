@@ -105,7 +105,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: CafeColors.ink),
-          onPressed: () => context.pop(),
+          onPressed: () => context.canPop() ? context.pop() : context.go('/'),
         ),
         title: Text('Checkout', style: CafeText.pageTitle),
         centerTitle: false,

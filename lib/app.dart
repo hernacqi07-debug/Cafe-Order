@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../config/app_config.dart';
 import '../core/router/app_router.dart';
@@ -20,13 +21,27 @@ class CafeApp extends StatefulWidget {
   State<CafeApp> createState() => _CafeAppState();
 }
 
-class _CafeAppState extends State<CafeApp> {
+class _CafeAppState extends State<CafeApp> with WidgetsBindingObserver {
   final CartController _cart = CartController();
   final TableSession _tables = TableSession();
   final OrderRepository _orders = OrderRepository();
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _cart.dispose();
     _tables.dispose();
     widget.auth.dispose();

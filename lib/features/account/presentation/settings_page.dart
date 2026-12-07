@@ -197,7 +197,7 @@ class _SettingsPageState extends State<SettingsPage> {
               child: Column(
                 children: [
                   InkWell(
-                    onTap: () => context.go('/profile'),
+                    onTap: () => context.push('/profile'),
                     child: Row(
                       children: [
                         const Icon(

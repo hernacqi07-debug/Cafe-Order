@@ -39,7 +39,13 @@ class CafeBottomNav extends StatelessWidget {
               child: InkWell(
                 onTap: i == currentIndex
                     ? null
-                    : () => context.go(_items[i].$4),
+                    : () {
+                        if (i == 0) {
+                          context.go(_items[i].$4);
+                        } else {
+                          context.push(_items[i].$4);
+                        }
+                      },
                 borderRadius: BorderRadius.circular(12),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,

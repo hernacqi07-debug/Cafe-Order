@@ -28,21 +28,27 @@ def run_flutter_cmd(args):
     except Exception as e:
         return f"Error executing flutter command: {e}"
 
-def fetch_supabase_users():
-    url = "https://kainrvcifxryfqyjjanl.supabase.co/rest/v1/users?select=*"
+def fetch_supabase_users_raw():
+    url = "https://kainrvcifxryfqyjjanl.supabase.co/rest/v1/users?select=id,nama,email,role,dibuat_pada&order=dibuat_pada.asc"
     api_key = "sb_publishable_9BsKYUzLi5LhneJroN1oRA_RtfGu0H_"
     req = urllib.request.Request(url, headers={
         "apikey": api_key,
         "Authorization": f"Bearer {api_key}"
     })
+    with urllib.request.urlopen(req, timeout=10) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+def fetch_supabase_users():
     try:
-        with urllib.request.urlopen(req, timeout=10) as response:
-            data = json.loads(response.read().decode("utf-8"))
-            lines = [f"{'NAMA':<20} | {'EMAIL':<30} | {'ROLE':<10}"]
-            lines.append("-" * 65)
-            for u in data:
-                lines.append(f"{u.get('nama', ''):<20} | {u.get('email', ''):<30} | {u.get('role', ''):<10}")
-            return "\n".join(lines)
+        data = fetch_supabase_users_raw()
+        lines = [f"{'NAMA':<20} | {'EMAIL':<28} | {'ROLE':<10} | {'PASSWORD'}"]
+        lines.append("-" * 82)
+        for u in data:
+            lines.append(
+                f"{u.get('nama', ''):<20} | {u.get('email', ''):<28} | "
+                f"{u.get('role', ''):<10} | •••••••• (Terenkripsi Supabase Auth)"
+            )
+        return "\n".join(lines)
     except Exception as e:
         return f"Gagal mengambil data user Supabase: {e}"
 
@@ -87,6 +93,22 @@ class SidecarHandler(BaseHTTPRequestHandler):
             else:
                 self.send_response(404)
                 self.end_headers()
+        elif self.path == "/api/users":
+            try:
+                users = fetch_supabase_users_raw()
+                resp = json.dumps({"users": users}).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.send_header("Content-Length", str(len(resp)))
+                self.end_headers()
+                self.wfile.write(resp)
+            except Exception as e:
+                resp = json.dumps({"error": str(e)}).encode("utf-8")
+                self.send_response(500)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(resp)
         else:
             self.send_response(404)
             self.end_headers()

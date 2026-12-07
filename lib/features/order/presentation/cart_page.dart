@@ -32,7 +32,7 @@ class CartPage extends StatelessWidget {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: CafeColors.ink),
-          onPressed: () => context.pop(),
+          onPressed: () => context.canPop() ? context.pop() : context.go('/'),
         ),
         title: Text('Keranjang', style: CafeText.pageTitle),
         centerTitle: false,
@@ -189,7 +189,7 @@ class CartPage extends StatelessWidget {
                   height: 50,
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: () => context.go('/checkout'),
+                    onPressed: () => context.push('/checkout'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: CafeColors.accent,
                       foregroundColor: Colors.white,

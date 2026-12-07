@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -6,6 +8,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../config/app_config.dart';
 import '../../../core/theme/cafe_design.dart';
 import '../../../core/widgets/cafe_bottom_nav.dart';
+import '../../../core/widgets/cart_snackbar.dart';
+import '../../../core/widgets/menu_photo.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../cart/cart_controller.dart';
 import '../../order/data/table_repository.dart';
@@ -43,6 +47,7 @@ class _HomePageState extends State<HomePage> {
   final _scrollController = ScrollController();
   final _menuSectionKey = GlobalKey();
   final _searchController = TextEditingController();
+  Timer? _orderRefreshTimer;
 
   bool _loading = true;
   String? _menusError;
@@ -61,13 +66,43 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _cafeName = widget.config.cafeName;
     _load();
+    _orderRefreshTimer = Timer.periodic(
+      const Duration(seconds: 15),
+      (_) => _refreshActiveOrder(),
+    );
   }
 
   @override
   void dispose() {
+    _orderRefreshTimer?.cancel();
     _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _refreshActiveOrder() async {
+    final uid = widget.auth.currentUser?.id;
+    if (uid == null || !mounted) return;
+    final order = await _guard(
+      Supabase.instance.client
+          .from('orders')
+          .select(
+            'kode, mode, status, waktu_pesan, estimasi_siap_pada, '
+            'tables(kode), order_items(nama_snapshot, jumlah, status, catatan, '
+            'order_item_options(nama_opsi_snapshot, nama_value_snapshot))',
+          )
+          .eq('user_id', uid)
+          .inFilter('status', const [
+            'masuk',
+            'sedang_dibuat',
+            'siap_diambil',
+          ])
+          .order('dibuat_pada', ascending: false)
+          .limit(1)
+          .maybeSingle(),
+    );
+    if (!mounted) return;
+    setState(() => _activeOrder = order);
   }
 
   Future<T?> _guard<T>(Future<T> future) async {
@@ -93,7 +128,9 @@ class _HomePageState extends State<HomePage> {
           .from('menus')
           .select(
             'id, nama, deskripsi, kategori, harga, foto_url, '
-            'waktu_produksi_menit, is_available, station_id, stations(nama)',
+            'waktu_produksi_menit, is_available, station_id, stations(nama), '
+            'menu_options(id, nama, tipe, wajib, urutan, '
+            'menu_option_values(id, nama, tambahan_harga, tambahan_waktu_menit))',
           )
           .order('kategori')
           .order('nama');
@@ -117,7 +154,11 @@ class _HomePageState extends State<HomePage> {
           : _guard(
               client
                   .from('orders')
-                  .select('kode, status, estimasi_siap_pada')
+                  .select(
+                    'kode, mode, status, waktu_pesan, estimasi_siap_pada, '
+                    'tables(kode), order_items(nama_snapshot, jumlah, status, catatan, '
+                    'order_item_options(nama_opsi_snapshot, nama_value_snapshot))',
+                  )
                   .eq('user_id', uid)
                   .inFilter('status', const [
                     'masuk',
@@ -281,25 +322,317 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  void _addToCart(Map<String, dynamic> menu) {
-    widget.cart.add(
-      menuId: menu['id'] as String,
-      nama: menu['nama'] as String? ?? '-',
-      harga: (menu['harga'] as num?)?.toInt() ?? 0,
-      stationId: menu['station_id'] as String? ?? '',
-      stationName: (menu['stations'] is Map)
-          ? (menu['stations'] as Map)['nama'] as String? ?? ''
-          : '',
-      kategori: menu['kategori'] as String? ?? '',
-      waktuProduksiMenit:
-          (menu['waktu_produksi_menit'] as num?)?.toInt() ?? 5,
+  Future<void> _onPlusMenuTap(Map<String, dynamic> menu) async {
+    final rawOptions = List<Map<String, dynamic>>.from(
+      (menu['menu_options'] as List?) ?? [],
     );
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('${menu['nama']} ditambahkan ke keranjang'),
-        duration: const Duration(seconds: 1),
+    rawOptions.sort((a, b) =>
+        ((a['urutan'] as num?)?.toInt() ?? 0)
+            .compareTo((b['urutan'] as num?)?.toInt() ?? 0));
+
+    if (rawOptions.isEmpty) {
+      widget.cart.add(
+        menuId: menu['id'] as String,
+        nama: menu['nama'] as String? ?? '-',
+        harga: (menu['harga'] as num?)?.toInt() ?? 0,
+        stationId: menu['station_id'] as String? ?? '',
+        stationName: (menu['stations'] is Map)
+            ? (menu['stations'] as Map)['nama'] as String? ?? ''
+            : '',
+        kategori: menu['kategori'] as String? ?? '',
+        waktuProduksiMenit:
+            (menu['waktu_produksi_menit'] as num?)?.toInt() ?? 5,
+      );
+      if (!mounted) return;
+      showCartAddedSnackBar(context, menu['nama'] as String? ?? 'Menu');
+      return;
+    }
+
+    final single = <String, String>{};
+    final multi = <String, Set<String>>{};
+    for (final opt in rawOptions) {
+      final optId = opt['id'] as String;
+      final tipe = opt['tipe'] as String? ?? 'single';
+      final wajib = opt['wajib'] as bool? ?? false;
+      final vals = List<Map<String, dynamic>>.from(
+        (opt['menu_option_values'] as List?) ?? [],
+      );
+      if (tipe == 'single' && wajib && vals.isNotEmpty) {
+        single[optId] = vals.first['id'] as String;
+      }
+      if (tipe != 'single') {
+        multi[optId] = <String>{};
+      }
+    }
+
+    final noteCtrl = TextEditingController();
+    int qty = 1;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: CafeColors.background,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (sheetCtx, setSheetState) {
+          final basePrice = (menu['harga'] as num?)?.toInt() ?? 0;
+          var extraPrice = 0;
+          final chosenOptions = <CartOption>[];
+
+          for (final opt in rawOptions) {
+            final optId = opt['id'] as String;
+            final optName = opt['nama'] as String? ?? '';
+            final tipe = opt['tipe'] as String? ?? 'single';
+            final vals = List<Map<String, dynamic>>.from(
+              (opt['menu_option_values'] as List?) ?? [],
+            );
+            if (tipe == 'single') {
+              final valId = single[optId];
+              if (valId != null) {
+                final v = vals.firstWhere(
+                  (e) => e['id'] == valId,
+                  orElse: () => <String, dynamic>{},
+                );
+                if (v.isNotEmpty) {
+                  final add = (v['tambahan_harga'] as num?)?.toInt() ?? 0;
+                  extraPrice += add;
+                  chosenOptions.add(CartOption(
+                    optionId: optId,
+                    optionName: optName,
+                    valueId: valId,
+                    valueName: v['nama'] as String? ?? '',
+                    tambahanHarga: add,
+                  ));
+                }
+              }
+            } else {
+              final picked = multi[optId] ?? <String>{};
+              for (final v in vals) {
+                if (picked.contains(v['id'])) {
+                  final add = (v['tambahan_harga'] as num?)?.toInt() ?? 0;
+                  extraPrice += add;
+                  chosenOptions.add(CartOption(
+                    optionId: optId,
+                    optionName: optName,
+                    valueId: v['id'] as String,
+                    valueName: v['nama'] as String? ?? '',
+                    tambahanHarga: add,
+                  ));
+                }
+              }
+            }
+          }
+
+          final unitPrice = basePrice + extraPrice;
+          return SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                16,
+                20,
+                MediaQuery.of(sheetCtx).viewInsets.bottom + 20,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: CafeColors.border,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Custom ${menu['nama'] ?? 'Menu'}',
+                      style: CafeText.cardTitle.copyWith(fontSize: 20),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Pilih varian & tambahan sesuai selera.',
+                      style: CafeText.cardSub,
+                    ),
+                    const SizedBox(height: 16),
+                    for (final opt in rawOptions) ...[
+                      Row(
+                        children: [
+                          Text(
+                            opt['nama'] as String? ?? '',
+                            style: CafeText.toggleTitle,
+                          ),
+                          const SizedBox(width: 6),
+                          if (opt['wajib'] as bool? ?? false)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: CafeColors.softGreen,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                'Wajib',
+                                style: CafeText.menuMeta.copyWith(
+                                  color: CafeColors.accent,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final v in List<Map<String, dynamic>>.from(
+                            (opt['menu_option_values'] as List?) ?? [],
+                          ))
+                            Builder(builder: (_) {
+                              final optId = opt['id'] as String;
+                              final valId = v['id'] as String;
+                              final tipe = opt['tipe'] as String? ?? 'single';
+                              final add =
+                                  (v['tambahan_harga'] as num?)?.toInt() ?? 0;
+                              final selected = tipe == 'single'
+                                  ? single[optId] == valId
+                                  : (multi[optId]?.contains(valId) ?? false);
+                              final label = add == 0
+                                  ? (v['nama'] as String? ?? '')
+                                  : '${v['nama']} (+${_rupiah(add)})';
+                              return ChoiceChip(
+                                label: Text(label),
+                                selected: selected,
+                                selectedColor: CafeColors.accent,
+                                backgroundColor: Colors.white,
+                                side: BorderSide(
+                                  color: selected
+                                      ? CafeColors.accent
+                                      : CafeColors.border,
+                                ),
+                                labelStyle: TextStyle(
+                                  fontSize: 12,
+                                  color:
+                                      selected ? Colors.white : CafeColors.ink,
+                                ),
+                                onSelected: (_) {
+                                  setSheetState(() {
+                                    if (tipe == 'single') {
+                                      single[optId] = valId;
+                                    } else {
+                                      final set =
+                                          multi.putIfAbsent(optId, () => {});
+                                      if (!set.remove(valId)) set.add(valId);
+                                    }
+                                  });
+                                },
+                              );
+                            }),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+                    TextField(
+                      controller: noteCtrl,
+                      decoration: InputDecoration(
+                        hintText: 'Catatan tambahan (opsional)',
+                        hintStyle: CafeText.cardSub,
+                        filled: true,
+                        fillColor: Colors.white,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide:
+                              const BorderSide(color: CafeColors.border),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide:
+                              const BorderSide(color: CafeColors.border),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        IconButton(
+                          onPressed: qty > 1
+                              ? () => setSheetState(() => qty--)
+                              : null,
+                          icon: const Icon(Icons.remove_circle_outline),
+                        ),
+                        Text('$qty', style: CafeText.toggleTitle),
+                        IconButton(
+                          onPressed: () => setSheetState(() => qty++),
+                          icon: const Icon(Icons.add_circle_outline),
+                        ),
+                        const Spacer(),
+                        ElevatedButton(
+                          onPressed: () {
+                            widget.cart.addLine(
+                              menuId: menu['id'] as String,
+                              nama: menu['nama'] as String? ?? '-',
+                              hargaSatuan: unitPrice,
+                              stationId: menu['station_id'] as String? ?? '',
+                              stationName: (menu['stations'] is Map)
+                                  ? (menu['stations'] as Map)['nama']
+                                          as String? ??
+                                      ''
+                                  : '',
+                              kategori: menu['kategori'] as String? ?? '',
+                              waktuProduksiMenit:
+                                  (menu['waktu_produksi_menit'] as num?)
+                                          ?.toInt() ??
+                                      5,
+                              qty: qty,
+                              catatan: noteCtrl.text.trim(),
+                              options: chosenOptions,
+                            );
+                            Navigator.of(sheetCtx).pop();
+                            if (!mounted) return;
+                            showCartAddedSnackBar(
+                              context,
+                              menu['nama'] as String? ?? 'Menu',
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: CafeColors.accent,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 12,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          child: Text(
+                            'Tambah · ${_rupiah(unitPrice * qty)}',
+                            style: CafeText.buttonLabel,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
+    noteCtrl.dispose();
   }
 
   void _showProfileSheet() {
@@ -314,7 +647,7 @@ class _HomePageState extends State<HomePage> {
               title: const Text('Profil saya'),
               onTap: () {
                 Navigator.of(sheetContext).pop();
-                context.go('/profile');
+                context.push('/profile');
               },
             ),
             ListTile(
@@ -343,26 +676,12 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _menuPhoto(Map<String, dynamic> menu) {
-    final available = menu['is_available'] as bool? ?? true;
-    final fotoUrl = menu['foto_url'] as String?;
-    final asset = !available
-        ? 'assets/images/menu_unavailable.jpg'
-        : (menu['kategori'] as String?) == 'Kopi'
-            ? 'assets/images/menu_coffee.jpg'
-            : 'assets/images/menu_food.jpg';
-    if (fotoUrl != null && fotoUrl.isNotEmpty) {
-      return Image.network(
-        fotoUrl,
-        height: 126,
-        width: double.infinity,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) =>
-            Image.asset(asset, height: 126, width: double.infinity,
-                fit: BoxFit.cover),
-      );
-    }
-    return Image.asset(asset,
-        height: 126, width: double.infinity, fit: BoxFit.cover);
+    return MenuPhoto(
+      fotoUrl: menu['foto_url'] as String?,
+      kategori: menu['kategori'] as String?,
+      available: menu['is_available'] as bool? ?? true,
+      height: 126,
+    );
   }
 
   Widget _menuCard(Map<String, dynamic> menu) {
@@ -371,11 +690,18 @@ class _HomePageState extends State<HomePage> {
         ? (menu['stations'] as Map)['nama'] as String? ?? ''
         : '';
     final minutes = (menu['waktu_produksi_menit'] as num?)?.toInt() ?? 5;
+    final options = List<Map<String, dynamic>>.from(
+      (menu['menu_options'] as List?) ?? [],
+    );
+    final customSummary = options
+        .map((o) => o['nama'] as String? ?? '')
+        .where((n) => n.isNotEmpty)
+        .join(', ');
     return Opacity(
       opacity: available ? 1 : 0.6,
       child: InkWell(
         onTap: available
-            ? () => context.go('/menu/${menu['id']}')
+            ? () => context.push('/menu/${menu['id']}')
             : null,
         borderRadius: BorderRadius.circular(16),
         child: Container(
@@ -407,6 +733,18 @@ class _HomePageState extends State<HomePage> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
+              if (customSummary.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  'Custom: $customSummary',
+                  style: CafeText.menuMeta.copyWith(
+                    color: CafeColors.accent,
+                    fontSize: 10,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
               const SizedBox(height: 9),
               Row(
                 children: [
@@ -417,7 +755,7 @@ class _HomePageState extends State<HomePage> {
                   const Spacer(),
                   if (available)
                     InkWell(
-                      onTap: () => _addToCart(menu),
+                      onTap: () => _onPlusMenuTap(menu),
                       borderRadius: BorderRadius.circular(13),
                       child: const Icon(
                         Icons.add_circle_outline,
@@ -524,12 +862,44 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
         const SizedBox(width: 12),
-        _circleButton(
-          Icons.wb_sunny_outlined,
-          Colors.white,
-          () => ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Tema gelap segera hadir')),
-          ),
+        ListenableBuilder(
+          listenable: widget.cart,
+          builder: (context, _) {
+            final count = widget.cart.totalItems;
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                _circleButton(
+                  Icons.shopping_bag_outlined,
+                  Colors.white,
+                  () => context.push('/cart'),
+                ),
+                if (count > 0)
+                  Positioned(
+                    right: -2,
+                    top: -2,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: CafeColors.accent,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '$count',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
         const SizedBox(width: 8),
         _circleButton(
@@ -696,7 +1066,7 @@ class _HomePageState extends State<HomePage> {
             height: 50,
             width: double.infinity,
             child: ElevatedButton.icon(
-              onPressed: () => context.go('/scan'),
+              onPressed: () => context.push('/scan'),
               icon: const Icon(Icons.qr_code_scanner, size: 18),
               label: Text('Scan QR meja untuk dine-in',
                   style: CafeText.buttonLabel),
@@ -737,7 +1107,7 @@ class _HomePageState extends State<HomePage> {
                 Icons.notifications_outlined,
                 color: CafeColors.ink,
               ),
-              onPressed: () => context.go('/notifications'),
+              onPressed: () => context.push('/notifications'),
             ),
           ],
         ),
@@ -846,7 +1216,7 @@ class _HomePageState extends State<HomePage> {
                   height: 50,
                   width: double.infinity,
                   child: ElevatedButton.icon(
-                    onPressed: () => context.go('/cart'),
+                    onPressed: () => context.push('/cart'),
                     icon: const Icon(Icons.shopping_bag_outlined, size: 18),
                     label: Text(
                       'Keranjang · ${widget.cart.totalItems} item    '
@@ -871,11 +1241,11 @@ class _HomePageState extends State<HomePage> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             InkWell(
-              onTap: () => context.go('/history'),
+              onTap: () => context.push('/history'),
               child: Text('Riwayat transaksi →', style: CafeText.shortcut),
             ),
             InkWell(
-              onTap: () => context.go('/profile'),
+              onTap: () => context.push('/profile'),
               child: Text('Profil saya →', style: CafeText.shortcut),
             ),
           ],
@@ -884,33 +1254,111 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  Color _orderStatusColor(String status) => switch (status) {
+        'masuk' => CafeColors.warnText,
+        'sedang_dibuat' => const Color(0xFF1E88E5),
+        'siap_diambil' => CafeColors.accent,
+        'selesai' => const Color(0xFF2E7D32),
+        'dibatalkan' => CafeColors.danger,
+        _ => CafeColors.muted,
+      };
+
   Widget _buildActiveOrder() {
     final order = _activeOrder!;
     final kode = order['kode'] as String? ?? '-';
-    final status = _orderStatusLabel(order['status'] as String? ?? '');
+    final rawStatus = order['status'] as String? ?? '';
+    final status = _orderStatusLabel(rawStatus);
+    final statusColor = _orderStatusColor(rawStatus);
+    final mode = order['mode'] as String? ?? '';
+    final tableKode = (order['tables'] is Map)
+        ? (order['tables'] as Map)['kode'] as String? ?? ''
+        : '';
+    final waktuRaw = order['waktu_pesan'] as String?;
+    final waktuPesan =
+        waktuRaw == null ? null : DateTime.tryParse(waktuRaw)?.toLocal();
     final estimasiRaw = order['estimasi_siap_pada'] as String?;
     final estimasi = estimasiRaw == null
         ? null
         : DateTime.tryParse(estimasiRaw)?.toLocal();
+    final items = List<Map<String, dynamic>>.from(
+      (order['order_items'] as List?) ?? [],
+    );
+
     return InkWell(
-      onTap: () => context.go('/tracking/$kode'),
+      onTap: () => context.push('/tracking/$kode'),
       borderRadius: BorderRadius.circular(16),
       child: Container(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: CafeColors.softGreen,
+          color: Colors.white,
+          border: Border.all(color: CafeColors.border),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('$kode · $status', style: CafeText.orderTitle),
+            Row(
+              children: [
+                Text(kode, style: CafeText.toggleTitle),
+                const SizedBox(width: 8),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    status,
+                    style: CafeText.menuMeta.copyWith(
+                      color: statusColor,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  waktuPesan == null ? '' : _hhmm(waktuPesan),
+                  style: CafeText.menuMeta,
+                ),
+              ],
+            ),
+            if (items.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              for (final it in items) ...[
+                Text(
+                  '${it['nama_snapshot'] ?? '-'} × ${it['jumlah'] ?? 1}',
+                  style: CafeText.orderTitle.copyWith(fontSize: 15),
+                ),
+                if ((it['order_item_options'] as List?)?.isNotEmpty == true) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    (it['order_item_options'] as List)
+                        .map((o) =>
+                            '${o['nama_opsi_snapshot']}: '
+                            '${o['nama_value_snapshot']}')
+                        .join(' · '),
+                    style: CafeText.cardSub,
+                  ),
+                ],
+                if ((it['catatan'] as String?)?.isNotEmpty == true) ...[
+                  const SizedBox(height: 2),
+                  Text('"${it['catatan']}"', style: CafeText.itemNote),
+                ],
+                const SizedBox(height: 4),
+              ],
+            ],
             const SizedBox(height: 4),
             Text(
-              estimasi == null
-                  ? 'Lacak pesanan →'
-                  : 'Paket siap sekitar ${_hhmm(estimasi)} · Lacak pesanan →',
-              style: CafeText.orderSub,
+              [
+                mode == 'dine_in'
+                    ? 'Dine-in${tableKode.isNotEmpty ? ' · Meja $tableKode' : ''}'
+                    : 'Takeaway',
+                estimasi == null
+                    ? 'Lacak pesanan →'
+                    : 'Siap sekitar ${_hhmm(estimasi)} · Lacak →',
+              ].join(' · '),
+              style: CafeText.menuMeta,
             ),
           ],
         ),

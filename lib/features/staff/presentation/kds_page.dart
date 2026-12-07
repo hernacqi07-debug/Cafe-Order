@@ -75,7 +75,13 @@ class _KdsPageState extends State<KdsPage> {
           ? <Map<String, dynamic>>[]
           : _filter == 'selesai'
               ? await _repo.fetchHistoryItems(stationId: match['id'] as String)
-              : await _repo.fetchQueueItems(stationId: match['id'] as String);
+              : _filter == 'dibatalkan'
+                  ? await _repo.fetchCancelledItems(
+                      stationId: match['id'] as String,
+                    )
+                  : await _repo.fetchQueueItems(
+                      stationId: match['id'] as String,
+                    );
       if (!mounted) return;
       setState(() {
         _stationId = match['id'] as String?;
@@ -94,7 +100,11 @@ class _KdsPageState extends State<KdsPage> {
   }
 
   List<Map<String, dynamic>> get _filtered {
-    if (_filter == 'semua' || _filter == 'selesai') return _items;
+    if (_filter == 'semua' ||
+        _filter == 'selesai' ||
+        _filter == 'dibatalkan') {
+      return _items;
+    }
     return _items.where((i) => i['status'] == _filter).toList();
   }
 
@@ -184,7 +194,9 @@ class _KdsPageState extends State<KdsPage> {
                           child: Text(
                             _filter == 'selesai'
                                 ? 'Belum ada riwayat pesanan selesai untuk stasiun ini.'
-                                : 'Tidak ada antrean. Pesanan baru yang sudah dibayar akan muncul di sini.',
+                                : _filter == 'dibatalkan'
+                                    ? 'Belum ada pesanan yang dibatalkan untuk stasiun ini.'
+                                    : 'Tidak ada antrean. Pesanan baru yang sudah dibayar akan muncul di sini.',
                             style: CafeText.cardSub,
                             textAlign: TextAlign.center,
                           ),
@@ -213,6 +225,7 @@ class _KdsPageState extends State<KdsPage> {
       ('sedang_dibuat', 'Sedang Dibuat'),
       ('siap_diambil', 'Siap'),
       ('selesai', 'Riwayat Selesai'),
+      ('dibatalkan', 'Dibatalkan'),
     ];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -352,6 +365,34 @@ class _KdsPageState extends State<KdsPage> {
                 ],
               ),
             )
+          else if (status == 'dibatalkan')
+            Container(
+              margin: const EdgeInsets.only(top: 12),
+              padding:
+                  const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+              decoration: BoxDecoration(
+                color: CafeColors.danger.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.cancel_outlined,
+                      size: 18, color: CafeColors.danger),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      (order['alasan_batal'] as String?)?.isNotEmpty == true
+                          ? 'Dibatalkan · ${order['alasan_batal']}'
+                          : 'Pesanan dibatalkan',
+                      style: CafeText.cardSub.copyWith(
+                        color: CafeColors.danger,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
           else ...[
             const SizedBox(height: 12),
             SizedBox(
@@ -406,6 +447,7 @@ class _KdsPageState extends State<KdsPage> {
         'sedang_dibuat' => const Color(0xFF1E88E5),
         'siap_diambil' => CafeColors.accent,
         'selesai' => const Color(0xFF2E7D32),
+        'dibatalkan' => CafeColors.danger,
         _ => CafeColors.muted,
       };
 }

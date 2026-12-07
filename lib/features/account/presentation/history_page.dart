@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -26,6 +28,7 @@ class HistoryPage extends StatefulWidget {
 }
 
 class _HistoryPageState extends State<HistoryPage> {
+  Timer? _timer;
   bool _loading = true;
   String? _error;
   List<Map<String, dynamic>> _orders = [];
@@ -34,13 +37,25 @@ class _HistoryPageState extends State<HistoryPage> {
   void initState() {
     super.initState();
     _load();
+    _timer = Timer.periodic(
+      const Duration(seconds: 10),
+      (_) => _load(silent: true),
+    );
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     final uid = widget.auth.currentUser?.id;
     if (uid == null) {
       setState(() {
@@ -77,10 +92,12 @@ class _HistoryPageState extends State<HistoryPage> {
 
   Color _statusColor(String status) {
     return switch (status) {
-      'selesai' => CafeColors.accent,
+      'masuk' => CafeColors.warnText,
+      'sedang_dibuat' => const Color(0xFF1E88E5),
+      'siap_diambil' => CafeColors.accent,
+      'selesai' => const Color(0xFF2E7D32),
       'dibatalkan' => CafeColors.danger,
-      'menunggu_bayar' => CafeColors.warnText,
-      _ => CafeColors.ink,
+      _ => CafeColors.muted,
     };
   }
 
@@ -164,77 +181,102 @@ class _HistoryPageState extends State<HistoryPage> {
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
                       itemCount: _orders.length,
-                      separatorBuilder: (_, _) => const Divider(
-                        color: CafeColors.border,
-                        height: 1,
-                      ),
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
                       itemBuilder: (context, i) {
                         final order = _orders[i];
-                        final status =
-                            order['status'] as String? ?? '';
+                        final kode = order['kode'] as String? ?? '-';
+                        final status = order['status'] as String? ?? '';
                         final mode = order['mode'] as String? ?? '';
                         final tableKode = (order['tables'] is Map)
-                            ? (order['tables'] as Map)['kode'] as String? ??
-                                ''
+                            ? (order['tables'] as Map)['kode'] as String? ?? ''
                             : '';
                         final total =
                             (order['total_harga'] as num?)?.toInt() ?? 0;
-                        final itemsList = (order['order_items'] as List?)
-                                ?.map((it) =>
-                                    '${it['jumlah']}× ${it['nama_snapshot']}')
-                                .join(', ') ??
-                            '';
+                        final items = List<Map<String, dynamic>>.from(
+                          (order['order_items'] as List?) ?? [],
+                        );
+                        final statusColor = _statusColor(status);
                         return InkWell(
-                          onTap: () => context.push(
-                            '/tracking/${order['kode']}',
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            child: Row(
+                          onTap: () => context.push('/tracking/$kode'),
+                          borderRadius: BorderRadius.circular(16),
+                          child: Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              border: Border.all(color: CafeColors.border),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        '${order['kode']} · '
-                                        '${mode == 'dine_in' ? 'Dine-in' : 'Takeaway'}'
-                                        '${tableKode.isNotEmpty ? ' · Meja $tableKode' : ''}',
-                                        style: CafeText.menuName,
+                                Row(
+                                  children: [
+                                    Text(kode, style: CafeText.toggleTitle),
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 2,
                                       ),
-                                      if (itemsList.isNotEmpty) ...[
-                                        const SizedBox(height: 3),
-                                        Text(
-                                          itemsList,
-                                          style: CafeText.cardSub,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ],
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        _dateText(
-                                          order['dibuat_pada'] as String?,
-                                        ),
-                                        style: CafeText.menuMeta,
+                                      decoration: BoxDecoration(
+                                        color:
+                                            statusColor.withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(20),
                                       ),
-                                      const SizedBox(height: 4),
-                                      Text(
+                                      child: Text(
                                         orderStatusLabel(status),
                                         style: CafeText.menuMeta.copyWith(
-                                          color: _statusColor(status),
+                                          color: statusColor,
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
-                                    ],
-                                  ),
+                                    ),
+                                    const Spacer(),
+                                    Text(
+                                      rupiah(total),
+                                      style: CafeText.menuPrice,
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(width: 12),
+                                const SizedBox(height: 8),
+                                for (final it in items) ...[
+                                  Text(
+                                    '${it['nama_snapshot'] ?? '-'} × ${it['jumlah'] ?? 1}',
+                                    style: CafeText.orderTitle
+                                        .copyWith(fontSize: 15),
+                                  ),
+                                  if ((it['order_item_options'] as List?)
+                                          ?.isNotEmpty ==
+                                      true) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      (it['order_item_options'] as List)
+                                          .map((o) =>
+                                              '${o['nama_opsi_snapshot']}: '
+                                              '${o['nama_value_snapshot']}')
+                                          .join(' · '),
+                                      style: CafeText.cardSub,
+                                    ),
+                                  ],
+                                  if ((it['catatan'] as String?)?.isNotEmpty ==
+                                      true) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '"${it['catatan']}"',
+                                      style: CafeText.itemNote,
+                                    ),
+                                  ],
+                                  const SizedBox(height: 4),
+                                ],
+                                const SizedBox(height: 4),
                                 Text(
-                                  rupiah(total),
-                                  style: CafeText.menuName,
+                                  [
+                                    mode == 'dine_in'
+                                        ? 'Dine-in${tableKode.isNotEmpty ? ' · Meja $tableKode' : ''}'
+                                        : 'Takeaway',
+                                    _dateText(order['dibuat_pada'] as String?),
+                                  ].where((s) => s.isNotEmpty).join(' · '),
+                                  style: CafeText.menuMeta,
                                 ),
                               ],
                             ),

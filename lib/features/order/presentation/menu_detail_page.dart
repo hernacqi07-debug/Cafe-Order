@@ -5,6 +5,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/theme/cafe_design.dart';
 import '../../../core/utils/format.dart';
+import '../../../core/widgets/cart_snackbar.dart';
+import '../../../core/widgets/menu_photo.dart';
 import '../../cart/cart_controller.dart';
 
 /// Detail Menu — sesuai desain Figma "Pemrograman-Mobile"
@@ -204,50 +206,20 @@ class _MenuDetailPageState extends State<MenuDetailPage> {
       catatan: _noteController.text.trim(),
       options: _chosenOptions,
     );
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('${menu['nama']} ditambahkan ke keranjang'),
-        duration: const Duration(seconds: 3),
-        action: SnackBarAction(
-          label: 'Lihat keranjang',
-          onPressed: () => context.go('/cart'),
-        ),
-      ),
-    );
+    showCartAddedSnackBar(context, menu['nama'] as String? ?? 'Menu');
     context.pop();
   }
 
   Widget _photo() {
     final menu = _menu!;
-    final available = menu['is_available'] as bool? ?? true;
-    final fotoUrl = menu['foto_url'] as String?;
-    final asset = !available
-        ? 'assets/images/menu_unavailable.jpg'
-        : (menu['kategori'] as String?) == 'Kopi'
-            ? 'assets/images/menu_coffee.jpg'
-            : 'assets/images/menu_food.jpg';
-    final img = fotoUrl != null && fotoUrl.isNotEmpty
-        ? Image.network(
-            fotoUrl,
-            height: 260,
-            width: double.infinity,
-            fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => Image.asset(
-              asset,
-              height: 260,
-              width: double.infinity,
-              fit: BoxFit.cover,
-            ),
-          )
-        : Image.asset(
-            asset,
-            height: 260,
-            width: double.infinity,
-            fit: BoxFit.cover,
-          );
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),
-      child: img,
+      child: MenuPhoto(
+        fotoUrl: menu['foto_url'] as String?,
+        kategori: menu['kategori'] as String?,
+        available: menu['is_available'] as bool? ?? true,
+        height: 260,
+      ),
     );
   }
 
@@ -261,7 +233,7 @@ class _MenuDetailPageState extends State<MenuDetailPage> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: CafeColors.ink),
-          onPressed: () => context.pop(),
+          onPressed: () => context.canPop() ? context.pop() : context.go('/'),
         ),
         title: Text('Detail menu', style: CafeText.pageTitle),
         centerTitle: false,

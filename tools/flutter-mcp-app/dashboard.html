@@ -365,9 +365,12 @@
 
   <!-- TAB 3: USERS & ROLES -->
   <div id="tab-users" class="tab-content">
-    <div style="margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
-      <span style="font-size: 0.85rem; color: var(--text-muted);">Daftar akun & role di database Cafe Order</span>
-      <button class="btn-small" onclick="runAction('users_data')">🔄 Refresh Data</button>
+    <div style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+      <span style="font-size: 0.85rem; color: var(--text-muted);">Daftar akun, role &amp; status password di Supabase</span>
+      <button class="btn-small" onclick="refreshUsersTable()">🔄 Refresh Data</button>
+    </div>
+    <div style="margin-bottom: 10px; padding: 8px 10px; border-radius: 6px; background: rgba(249, 226, 175, 0.1); border: 1px solid rgba(249, 226, 175, 0.25); font-size: 0.75rem; color: var(--warning);">
+      🔒 Password dikelola oleh <b>Supabase Auth</b> (hash satu arah di <code>auth.users</code>), sehingga teks asli tidak dapat dibaca/ditampilkan. Untuk mengganti password, gunakan menu <b>Authentication &gt; Users</b> di Dashboard Supabase.
     </div>
     <div id="user-table-container">
       <table style="width: 100%; border-collapse: collapse; font-size: 0.8rem; background: var(--bg-secondary); border-radius: 6px; overflow: hidden;">
@@ -376,15 +379,16 @@
             <th style="padding: 8px;">Nama</th>
             <th style="padding: 8px;">Email</th>
             <th style="padding: 8px;">Role</th>
+            <th style="padding: 8px;">Password</th>
           </tr>
         </thead>
         <tbody id="user-tbody">
-          <tr style="border-bottom: 1px solid var(--border);"><td style="padding: 8px;">farid</td><td style="padding: 8px;">farideraser@gmail.com</td><td style="padding: 8px;"><b style="color: #f38ba8;">admin</b></td></tr>
-          <tr style="border-bottom: 1px solid var(--border);"><td style="padding: 8px;">Waitress Staff</td><td style="padding: 8px;">waitress@cafe.com</td><td style="padding: 8px;"><b style="color: #f9e2af;">waitress</b></td></tr>
-          <tr style="border-bottom: 1px solid var(--border);"><td style="padding: 8px;">Barista Staff</td><td style="padding: 8px;">barista@cafe.com</td><td style="padding: 8px;"><b style="color: #89b4fa;">barista</b></td></tr>
-          <tr style="border-bottom: 1px solid var(--border);"><td style="padding: 8px;">Dapur Staff</td><td style="padding: 8px;">dapur@cafe.com</td><td style="padding: 8px;"><b style="color: #fab387;">dapur</b></td></tr>
-          <tr style="border-bottom: 1px solid var(--border);"><td style="padding: 8px;">Pelanggan Demo</td><td style="padding: 8px;">customer@cafe.com</td><td style="padding: 8px;"><b style="color: #a6e3a1;">customer</b></td></tr>
-          <tr><td style="padding: 8px;">pan</td><td style="padding: 8px;">ivanpradista63@gmail.com</td><td style="padding: 8px;"><b style="color: #a6e3a1;">customer</b></td></tr>
+          <tr style="border-bottom: 1px solid var(--border);"><td style="padding: 8px;">farid</td><td style="padding: 8px;">farideraser@gmail.com</td><td style="padding: 8px;"><b style="color: #f38ba8;">admin</b></td><td style="padding: 8px; color: var(--text-muted);">•••••••• <small>(Terenkripsi)</small></td></tr>
+          <tr style="border-bottom: 1px solid var(--border);"><td style="padding: 8px;">Waitress Staff</td><td style="padding: 8px;">waitress@cafe.com</td><td style="padding: 8px;"><b style="color: #f9e2af;">waitress</b></td><td style="padding: 8px; color: var(--text-muted);">•••••••• <small>(Terenkripsi)</small></td></tr>
+          <tr style="border-bottom: 1px solid var(--border);"><td style="padding: 8px;">Barista Staff</td><td style="padding: 8px;">barista@cafe.com</td><td style="padding: 8px;"><b style="color: #89b4fa;">barista</b></td><td style="padding: 8px; color: var(--text-muted);">•••••••• <small>(Terenkripsi)</small></td></tr>
+          <tr style="border-bottom: 1px solid var(--border);"><td style="padding: 8px;">Dapur Staff</td><td style="padding: 8px;">dapur@cafe.com</td><td style="padding: 8px;"><b style="color: #fab387;">dapur</b></td><td style="padding: 8px; color: var(--text-muted);">•••••••• <small>(Terenkripsi)</small></td></tr>
+          <tr style="border-bottom: 1px solid var(--border);"><td style="padding: 8px;">Pelanggan Demo</td><td style="padding: 8px;">customer@cafe.com</td><td style="padding: 8px;"><b style="color: #a6e3a1;">customer</b></td><td style="padding: 8px; color: var(--text-muted);">•••••••• <small>(Terenkripsi)</small></td></tr>
+          <tr><td style="padding: 8px;">pan</td><td style="padding: 8px;">ivanpradista63@gmail.com</td><td style="padding: 8px;"><b style="color: #a6e3a1;">customer</b></td><td style="padding: 8px; color: var(--text-muted);">•••••••• <small>(Terenkripsi)</small></td></tr>
         </tbody>
       </table>
     </div>
@@ -541,6 +545,35 @@ Klik salah satu tombol aksi di atas untuk berinteraksi dengan project Flutter la
       } catch (e) {
         console.warn("Gagal kirim ke chat:", e);
       }
+    }
+
+    function roleColor(role) {
+      if (role === 'admin') return '#f38ba8';
+      if (role === 'waitress') return '#f9e2af';
+      if (role === 'barista') return '#89b4fa';
+      if (role === 'dapur') return '#fab387';
+      return '#a6e3a1';
+    }
+
+    async function refreshUsersTable() {
+      try {
+        const res = await fetch('/api/users');
+        if (res.ok) {
+          const data = await res.json();
+          const tbody = document.getElementById('user-tbody');
+          if (data.users && tbody) {
+            tbody.innerHTML = data.users.map((u, idx) => `
+              <tr style="${idx < data.users.length - 1 ? 'border-bottom: 1px solid var(--border);' : ''}">
+                <td style="padding: 8px;">${u.nama || '-'}</td>
+                <td style="padding: 8px;">${u.email || '-'}</td>
+                <td style="padding: 8px;"><b style="color: ${roleColor(u.role)};">${u.role || 'customer'}</b></td>
+                <td style="padding: 8px; color: var(--text-muted);">•••••••• <small>(Terenkripsi)</small></td>
+              </tr>
+            `).join('');
+          }
+        }
+      } catch (_) {}
+      runAction('users_data');
     }
 
     initMcpApp();

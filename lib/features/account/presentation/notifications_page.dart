@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -49,6 +51,7 @@ class _NotifItem {
 
 class _NotificationsPageState extends State<NotificationsPage> {
   final _tables = TableRepository();
+  Timer? _timer;
   bool _loading = true;
   String? _error;
   List<_NotifItem> _items = [];
@@ -57,13 +60,25 @@ class _NotificationsPageState extends State<NotificationsPage> {
   void initState() {
     super.initState();
     _load();
+    _timer = Timer.periodic(
+      const Duration(seconds: 10),
+      (_) => _load(silent: true),
+    );
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     final uid = widget.auth.currentUser?.id;
     if (uid == null) {
       setState(() {
@@ -188,7 +203,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: CafeColors.ink),
-          onPressed: () => context.pop(),
+          onPressed: () => context.canPop() ? context.pop() : context.go('/'),
         ),
         title: Text('Notifikasi', style: CafeText.pageTitle),
         centerTitle: false,
@@ -259,7 +274,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                         return InkWell(
                           onTap: item.kode == null
                               ? null
-                              : () => context.go('/tracking/${item.kode}'),
+                              : () => context.push('/tracking/${item.kode}'),
                           child: Padding(
                             padding:
                                 const EdgeInsets.symmetric(vertical: 14),
