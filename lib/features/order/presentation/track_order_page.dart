@@ -37,6 +37,7 @@ class TrackOrderPage extends StatefulWidget {
 class _TrackOrderPageState extends State<TrackOrderPage> {
   Timer? _timer;
   bool _loading = true;
+  bool _confirmingPickup = false;
   String? _error;
   Map<String, dynamic>? _order;
   int _queueAhead = 0;
@@ -122,11 +123,57 @@ class _TrackOrderPageState extends State<TrackOrderPage> {
     }
   }
 
+  Future<void> _confirmPickedUp() async {
+    final orderId = _order?['id'] as String?;
+    if (orderId == null || _confirmingPickup) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Konfirmasi pesanan diambil?'),
+        content: const Text(
+          'Pastikan seluruh item pesanan sudah kamu terima dengan benar.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Belum'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: CafeColors.accent,
+            ),
+            child: const Text('Sudah diambil'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _confirmingPickup = true);
+    try {
+      await widget.orders.confirmOrderPickedUp(orderId: orderId);
+      await _load(silent: true);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Pesanan ditandai selesai. Selamat menikmati!'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal mengonfirmasi: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _confirmingPickup = false);
+    }
+  }
+
   static const _steps = [
     ('Masuk', 'pembayaran berhasil'),
     ('Sedang Dibuat', 'bar & dapur mengerjakan'),
     ('Siap Diambil', 'tunggu notifikasi'),
-    ('Selesai', 'staf mengonfirmasi setelah diambil'),
+    ('Selesai', 'dikonfirmasi setelah pesanan diambil'),
   ];
 
   int _statusIndex(String status) {
@@ -398,6 +445,37 @@ class _TrackOrderPageState extends State<TrackOrderPage> {
               ],
             ),
           ),
+          if (status == 'siap_diambil') ...[
+            const SizedBox(height: 16),
+            SizedBox(
+              height: 50,
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: _confirmingPickup ? null : _confirmPickedUp,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: CafeColors.accent,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                icon: _confirmingPickup
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.check_circle_outline, size: 20),
+                label: Text(
+                  _confirmingPickup ? 'Menyimpan...' : 'Sudah diambil',
+                  style: CafeText.buttonLabel,
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           Center(
             child: Text(
@@ -558,7 +636,7 @@ class _TrackOrderPageState extends State<TrackOrderPage> {
       2 => estimasi == null
           ? 'tunggu notifikasi'
           : 'Estimasi ${hhmm(estimasi)} · tunggu notifikasi',
-      _ => 'staf mengonfirmasi setelah diambil',
+      _ => 'dikonfirmasi setelah pesanan diambil',
     };
   }
 

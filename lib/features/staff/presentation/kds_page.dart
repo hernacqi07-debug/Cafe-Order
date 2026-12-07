@@ -11,10 +11,10 @@ import '../data/staff_repository.dart';
 /// KDS Bar / Dapur — sesuai Alur Layar B3–B4.
 ///
 /// Satu kartu per `order_items` milik stasiun, urut waktu pesan (FIFO).
-/// Aksi: Mulai Buat (masuk → sedang_dibuat), Tandai Siap
-/// (sedang_dibuat → siap_diambil), Tandai Selesai (siap_diambil →
-/// selesai, saat pesanan diambil customer). Refresh otomatis tiap
-/// 20 detik + tarik untuk refresh.
+/// Aksi staf: Mulai Buat (masuk → sedang_dibuat), Tandai Siap
+/// (sedang_dibuat → siap_diambil). Status `selesai` dikonfirmasi
+/// oleh customer lewat tombol "Sudah diambil". Refresh otomatis
+/// tiap 20 detik + tarik untuk refresh.
 ///
 /// Stasiun dipilih lewat query `?station=bar|dapur` (lihat router).
 class KdsPage extends StatefulWidget {
@@ -100,9 +100,13 @@ class _KdsPageState extends State<KdsPage> {
   }
 
   List<Map<String, dynamic>> get _filtered {
-    if (_filter == 'semua' ||
-        _filter == 'selesai' ||
-        _filter == 'dibatalkan') {
+    if (_filter == 'semua') {
+      return _items
+          .where((i) =>
+              i['status'] == 'masuk' || i['status'] == 'sedang_dibuat')
+          .toList();
+    }
+    if (_filter == 'selesai' || _filter == 'dibatalkan') {
       return _items;
     }
     return _items.where((i) => i['status'] == _filter).toList();
@@ -393,6 +397,32 @@ class _KdsPageState extends State<KdsPage> {
                 ],
               ),
             )
+          else if (status == 'siap_diambil')
+            Container(
+              margin: const EdgeInsets.only(top: 12),
+              padding:
+                  const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+              decoration: BoxDecoration(
+                color: CafeColors.softGreen,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.inventory_2_outlined,
+                      size: 18, color: CafeColors.accent),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Siap diambil — menunggu konfirmasi customer',
+                      style: CafeText.cardSub.copyWith(
+                        color: CafeColors.accent,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
           else ...[
             const SizedBox(height: 12),
             SizedBox(
@@ -431,15 +461,13 @@ class _KdsPageState extends State<KdsPage> {
   String _nextStatus(String status) => switch (status) {
         'masuk' => 'sedang_dibuat',
         'sedang_dibuat' => 'siap_diambil',
-        'siap_diambil' => 'selesai',
         _ => status,
       };
 
   String _actionLabel(String status) => switch (status) {
         'masuk' => 'Mulai Buat',
         'sedang_dibuat' => 'Tandai Siap',
-        'siap_diambil' => 'Tandai Selesai',
-        _ => 'Selesai',
+        _ => 'Siap Diambil',
       };
 
   Color _statusColor(String status) => switch (status) {

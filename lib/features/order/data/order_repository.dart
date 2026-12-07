@@ -232,6 +232,21 @@ class OrderRepository {
         .eq('status', 'menunggu_bayar');
   }
 
+  /// Konfirmasi oleh customer bahwa pesanan sudah diambil.
+  /// Mengubah semua item aktif dan status pesanan menjadi `selesai`.
+  Future<void> confirmOrderPickedUp({required String orderId}) async {
+    await _client
+        .from('order_items')
+        .update({'status': 'selesai'})
+        .eq('order_id', orderId)
+        .neq('status', 'dibatalkan');
+    await _client
+        .from('orders')
+        .update({'status': 'selesai'})
+        .eq('id', orderId)
+        .eq('status', 'siap_diambil');
+  }
+
   /// Batalkan pesanan (customer). Hanya dipanggil saat status masih
   /// menunggu_bayar atau masuk — sesuai aturan pembatalan.
   Future<void> cancelOrder({

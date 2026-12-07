@@ -3,11 +3,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// Operasi KDS (bar/dapur) ke Supabase.
 ///
 /// Kartu antrean = satu `order_items` milik stasiun, diurutkan
-/// `orders.waktu_pesan` (FIFO). Aksi: Mulai Buat → Tandai Siap →
-/// Tandai Selesai. Setelah tiap aksi, status order dihitung ulang
-/// dari semua itemnya (aturan agregat di Skema Database):
-/// semua selesai → selesai; semua siap_diambil → siap_diambil;
-/// ada yang sedang dibuat/siap → sedang_dibuat; selain itu masuk.
+/// `orders.waktu_pesan` (FIFO). Aksi staf: Mulai Buat → Tandai Siap
+/// (status `selesai` dikonfirmasi oleh customer saat pesanan diambil).
+/// Setelah tiap aksi, status order dihitung ulang dari semua itemnya
+/// (aturan agregat di Skema Database): semua selesai → selesai;
+/// semua siap_diambil → siap_diambil; ada yang sedang dibuat/siap →
+/// sedang_dibuat; selain itu masuk.
 class StaffRepository {
   SupabaseClient get _client => Supabase.instance.client;
 
