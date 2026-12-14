@@ -868,6 +868,12 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
         const SizedBox(width: 12),
+        _circleButton(
+          Icons.refresh,
+          Colors.white,
+          _load,
+        ),
+        const SizedBox(width: 8),
         ListenableBuilder(
           listenable: widget.cart,
           builder: (context, _) {

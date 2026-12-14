@@ -40,6 +40,8 @@ class AdminScaffold extends StatelessWidget {
       backgroundColor: CafeColors.background,
       appBar: AppBar(
         backgroundColor: CafeColors.background,
+        foregroundColor: CafeColors.ink,
+        iconTheme: const IconThemeData(color: CafeColors.ink),
         elevation: 0,
         title: Text(title, style: CafeText.pageTitle),
         centerTitle: false,
