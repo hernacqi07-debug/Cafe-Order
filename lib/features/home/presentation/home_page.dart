@@ -10,6 +10,7 @@ import '../../../core/theme/cafe_design.dart';
 import '../../../core/widgets/cafe_bottom_nav.dart';
 import '../../../core/widgets/cart_snackbar.dart';
 import '../../../core/widgets/menu_photo.dart';
+import '../../assistant/presentation/menu_assistant_sheet.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../cart/cart_controller.dart';
 import '../../order/data/table_repository.dart';
@@ -829,7 +830,7 @@ class _HomePageState extends State<HomePage> {
                 : SingleChildScrollView(
                     controller: _scrollController,
                     padding:
-                        const EdgeInsets.fromLTRB(24, 24, 24, 28),
+                        const EdgeInsets.fromLTRB(24, 24, 24, 88),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -845,6 +846,18 @@ class _HomePageState extends State<HomePage> {
                       ],
                     ),
                   ),
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => showMenuAssistantSheet(
+          context,
+          cafeName: _cafeName,
+        ),
+        tooltip: 'Asisten Menu AI',
+        backgroundColor: CafeColors.accent,
+        foregroundColor: Colors.white,
+        shape: const CircleBorder(),
+        elevation: 4,
+        child: const Icon(Icons.auto_awesome),
       ),
       bottomNavigationBar: const CafeBottomNav(currentIndex: 0),
     );
