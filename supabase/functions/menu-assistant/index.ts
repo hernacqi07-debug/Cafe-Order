@@ -180,45 +180,91 @@ ${menuContext}`;
       },
     ];
 
-    const model = Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.5-flash-lite';
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
-      geminiApiKey
-    )}`;
+    const primaryModel = Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.5-flash-lite';
+    const candidateModels = Array.from(
+      new Set([
+        primaryModel,
+        'gemini-3.5-flash-lite',
+        'gemini-3.5-flash',
+        'gemini-2.5-flash-lite',
+      ])
+    );
 
-    const geminiResp = await fetch(geminiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: systemInstruction }],
-        },
-        contents,
-        generationConfig: {
-          temperature: 0.3,
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: 'OBJECT',
-            properties: {
-              reply: { type: 'STRING' },
-              recommended_menu_ids: {
-                type: 'ARRAY',
-                items: { type: 'STRING' },
-              },
+    const requestBody = JSON.stringify({
+      systemInstruction: {
+        parts: [{ text: systemInstruction }],
+      },
+      contents,
+      generationConfig: {
+        temperature: 0.3,
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: 'OBJECT',
+          properties: {
+            reply: { type: 'STRING' },
+            recommended_menu_ids: {
+              type: 'ARRAY',
+              items: { type: 'STRING' },
             },
-            required: ['reply', 'recommended_menu_ids'],
           },
+          required: ['reply', 'recommended_menu_ids'],
         },
-      }),
+      },
     });
 
-    if (!geminiResp.ok) {
-      const errText = await geminiResp.text();
-      throw new Error(`Gemini API error (${geminiResp.status}): ${errText}`);
+    let geminiJson: Record<string, unknown> | null = null;
+    let lastError = '';
+
+    for (const model of candidateModels) {
+      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+        geminiApiKey
+      )}`;
+
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const geminiResp = await fetch(geminiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: requestBody,
+        });
+
+        if (geminiResp.ok) {
+          geminiJson = await geminiResp.json();
+          break;
+        }
+
+        const errText = await geminiResp.text();
+        lastError = `Gemini API (${model}, ${geminiResp.status}): ${errText}`;
+
+        // Retry once on transient overload (503/429), otherwise move to next model
+        if ((geminiResp.status === 503 || geminiResp.status === 429) && attempt === 0) {
+          await new Promise((r) => setTimeout(r, 700));
+          continue;
+        }
+        break;
+      }
+
+      if (geminiJson) break;
     }
 
-    const geminiJson = await geminiResp.json();
-    const rawText =
-      geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}';
+    if (!geminiJson) {
+      console.error('All Gemini models failed:', lastError);
+      return new Response(
+        JSON.stringify({
+          reply:
+            'Server AI Google sedang sibuk sementara. Coba kirim ulang pertanyaanmu beberapa detik lagi ya!',
+          recommended_menus: [],
+        }),
+        {
+          status: 200,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        }
+      );
+    }
+
+    const candidates = geminiJson['candidates'] as
+      | Array<{ content?: { parts?: Array<{ text?: string }> } }>
+      | undefined;
+    const rawText = candidates?.[0]?.content?.parts?.[0]?.text ?? '{}';
 
     let parsed: { reply?: string; recommended_menu_ids?: string[] } = {};
     try {
